@@ -1,0 +1,36 @@
+# Windows validation and acceptance procedure
+
+This document separates application results from release criteria. A model may refuse a request or fail evidence validation even when the runtime is healthy. Keep both the failure and the retest in a release report.
+
+## Reference environment
+
+Windows 11 Home build 26300, 25,459,679,232 bytes of physical memory, NVIDIA RTX 5060 Laptop GPU (8,151 MiB reported), Python 3.12.10, Node 24.20.0 and npm 11.19.0. The CPU Torch install in a new local clone occupied 12.22 GB after building and running a synthetic workflow. That includes 8.61 GB of non-Ollama models, 1.48 GB of API packages, 1.10 GB of Paddle packages, 478 MB of frontend dependencies, 289 MB of Next build data and 221 MB of media tools. Add 2.77 GB for the two Ollama manifests and layers. The original CUDA Python environment measured 5.31 GB. Allow additional working space for compressed downloads, build caches, SQLite and outputs. The measurements are decimal and are not a minimum specification.
+
+## What was exercised
+
+| Area | Original archive | Local packaged clone |
+|---|---|---|
+| Frontend | Next production build, typecheck, 47 component tests passed | Production build, typecheck and 47 component tests passed |
+| Authentication and storage | Isolated SQLite seeded, authenticated synthetic admin | New .env, SQLite and admin session. Anonymous project access denied |
+| Scanned upload | PaddleOCR read the year and seven text blocks | Same year, seven blocks, eleven total observations |
+| Evidence and report | Eleven evidence items. Technical report generated with duplicate warning | Eleven items. Report passed structural, numeric and linkage checks |
+| Review and download | Synthetic approval, ZIP, PDF and DOCX downloaded | Same workflow completed. Reopened PDF and DOCX contained North 120 and South 80 |
+| Orchestration | Five of five agent tasks succeeded | Five of five agent tasks succeeded |
+| Local AI | Existing Qwen and Nomic tags used | Same digests, real chat, 768-dimensional embedding and BGE reranking |
+| Retrieval | Code indexes extracted segments | Text input produced a cited hybrid result with reranking. A scan with OCR observations alone produced zero searchable chunks |
+| Media | Source includes English, Hindi and Tamil voices | All three synthesized WAV data. Local diarization and Whisper recovered the English test phrase |
+| Rendering | Stale test assumptions about formats and counts | Nine renderer tests passed with FFmpeg and actual weights, including validation across all selectable definitions |
+| Five outputs | Template isolation fixtures included | One run blocked a report with an invalid evidence reference and completed four siblings. Unapproved export returned 409. A six-slide deck retained evidence and regional figures. Shape bounds fit the slide. Faithfulness flags still required review |
+
+Live approval requests above simulate reviewer actions on synthetic data. They do not represent a person's approval of the generated content. Render checks do not substitute for visual review on the target machine. This machine also ran other workloads during timing tests. A CPU vision run was interrupted under memory pressure. No independent Windows host was available.
+
+## Repeat on an independent Windows machine
+
+1. Use a clean Windows 11 profile or VM with the prerequisites from [installation](DEVELOPMENT_SETUP.md). Record CPU, RAM, GPU, free disk, exact Git commit and runtime versions. Do not copy the source machine’s environments, data, credentials or .env.
+2. Clone main into a path containing spaces. Confirm `git status --short` is empty and no models or environments are present except the three tracked model configuration files. Use a clean Ollama store on the new machine. Run the setup command in [README](../README.md). Verify the reported model identities and digest checks. Record download sizes and elapsed time.
+3. Run status and doctor. Sign in, create a synthetic project, add text and a scanned report, and open the nine workspace links. Check language switching, the assistant panel and the full assistant. Index text, query a known fact and inspect the source locator. Compare OCR observations with the scan.
+4. In this disposable test checkout only, run `.\.venv\Scripts\python.exe scripts\operate.py verify`. This creates a synthetic project, sends a scanned PDF through the API, exercises real models, simulates approval and exports, and records the result under .run. It requires the unchanged initial admin password. Inspect the report for citations and actual evidence. Run `.\.venv\Scripts\python.exe scripts\check_media.py` with PYTHONPATH set to `apps/api;.` for the speech probe.
+5. Request a technical report, executive brief, research summary, presentation and mind map together. Record each status. Inspect unsupported claims and resolve flags. Confirm author access cannot approve, the reviewer can approve a valid version and the export gate rejects unapproved or stale versions. Edit and regenerate one output, check its siblings are unchanged and inspect the audit trail. Open downloads in a PDF viewer, Word and PowerPoint. Verify all pages, wrapping, clipping, figures, citations, and each output language.
+6. Wait until the queue is idle. Stop, start, confirm the same project and artifact hashes, then stop again. Run setup twice with a stop between runs. Check the .env hash, SQLite project IDs and model timestamps. Test failure recovery on a disposable checkout with an occupied port and a missing dependency. Correct the cause and rerun. The failure exit must be nonzero.
+7. Disconnect external networking while leaving loopback available. Start the already installed Ollama service and app. Repeat local chat, scan, speech, embedding and transformation. Record which actions required the network. Reconnect before updating dependencies.
+8. Stop the app and run [the full test script](../scripts/test.ps1). Record every failure and skip, including missing speech voices. Compare with [CI](../.github/workflows/verify.yml) and attach only sanitized evidence to the pull request.

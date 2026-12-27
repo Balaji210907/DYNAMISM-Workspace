@@ -333,7 +333,11 @@ def main() -> int:
         and report.get("approval", {}).get("status") == "APPROVED"
         and report.get("export", {}).get("status") == "EXPORT_READY"
         and report.get("export", {}).get("zip_magic_ok") is True
-        and report["workflow"]["status"] in {"SUCCEEDED", "PARTIALLY_SUCCEEDED"}
+        and report["workflow"]["status"] == "SUCCEEDED"
+        and report["understanding"]["observation_count"] > 0
+        and "2026" in report["understanding"]["ocr_text_sample"]
+        and len(report["downloads"]) == 2
+        and all(d["http_status"] == 200 and d["magic_ok"] for d in report["downloads"])
     )
     return 0 if ok else 2
 

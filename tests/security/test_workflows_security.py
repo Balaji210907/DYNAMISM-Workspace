@@ -151,7 +151,9 @@ def test_read_only_principal_cannot_create_or_control_workflows(app, client) -> 
         app.dependency_overrides.pop(policy, None)
 
 
-def test_model_proposal_cannot_set_limits_flags_or_permissions(client) -> None:
+def test_model_proposal_cannot_set_limits_flags_or_permissions(client, settings) -> None:
+    # Test preservation of an operator-defined cap independently of the catalogue size.
+    settings.orchestrator_max_tasks = 8
     fixture = _seed(client, "Workflow plan injection")
     evd = fixture["evidence_ids"][0]
     hostile_plan = [
@@ -180,9 +182,9 @@ def test_model_proposal_cannot_set_limits_flags_or_permissions(client) -> None:
         assert workflow["planner_mode"] == "deterministic"
         assert any("MODEL_PLANNER_INVALID:PROPOSAL_SCHEMA_INVALID" in item for item in workflow["planner_warnings"])
         plan = workflow["plan"]
-        assert plan["constraints"]["max_tasks"] <= 8
+        assert plan["constraints"]["max_tasks"] == settings.orchestrator_max_tasks == 8
         assert plan["constraints"]["task_timeout_seconds"] <= 900
-        assert plan["constraints"]["max_attempts"] <= 900
+        assert plan["constraints"]["max_attempts"] == settings.orchestrator_max_task_attempts
         for task in plan["tasks"]:
             assert task["timeout_seconds"] <= 900
             assert task["retry_policy"]["max_attempts"] <= 2

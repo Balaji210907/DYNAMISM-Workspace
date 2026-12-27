@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import base64
 import hashlib
+import io
 import json
 import os
 import secrets
@@ -84,6 +86,8 @@ def config(create=False):
     from dotenv import dotenv_values
 
     if not DOT.exists() and create:
+        import re
+
         template = Path(".env.example").read_text(encoding="utf8")
         for key in (
             "DYNAMISM_API_PORT",
@@ -93,7 +97,7 @@ def config(create=False):
             "DYNAMISM_DATA_DIR",
         ):
             if os.getenv(key):
-                template += f"\n{key}={os.environ[key]}"
+                template = re.sub(rf"(?m)^{key}=.*$", lambda _, key=key: f"{key}={os.environ[key]}", template)
         for role in ("ADMIN", "AUTHOR", "REVIEWER"):
             template += f"\nDYNAMISM_{role}_DEFAULT_PASSWORD={secrets.token_urlsafe(24)}"
         with DOT.open("x", encoding="utf8") as stream:
@@ -203,6 +207,15 @@ def records():
 def owned(row):
     import psutil
 
+    cmd = row["cmd"]
+    local = (
+        row["cwd"] == str(ROOT)
+        and cmd[0] == str(PY)
+        and cmd[1:2] == ["-m"]
+        and cmd[2:3] in (["services.model_gateway.app"], ["uvicorn"], ["dynamism.worker"])
+    )
+    web = row["cwd"] == str(WEB) and cmd[:3] == ["node", "node_modules/next/dist/bin/next", "start"]
+    require(local or web, "Process record does not belong to this checkout")
     try:
         p = psutil.Process(row["pid"])
         if p.create_time() == row["created"] and p.cmdline() == row["cmd"] and p.cwd() == row["cwd"]:
@@ -321,12 +334,28 @@ def smoke(cfg):
             .json()
         )
         require(result["results"][0]["index"] == 1, "Reranking failed")
+        client.post("/v1/models/mdl_bge_reranker_v2_m3/unload").raise_for_status()
+        from PIL import Image, ImageDraw
+
+        page = Image.new("RGB", (750, 170), "white")
+        ImageDraw.Draw(page).text((35, 40), "DYNAMISM 2026", font_size=54, fill="black")
+        payload = io.BytesIO()
+        page.save(payload, format="PNG")
+        ocr = client.post(
+            "/v1/ocr",
+            json={
+                "request_id": "setup_ocr",
+                "filename": "check.png",
+                "image_base64": base64.b64encode(payload.getvalue()).decode("ascii"),
+            },
+        )
+        require("2026" in ocr.raise_for_status().text, "OCR failed to recover the synthetic year")
     base = os.environ["NEXT_PUBLIC_API_BASE_URL"]
     with httpx.Client(base_url=base + "/", trust_env=False, timeout=30) as client:
         require(client.get("projects").status_code == 401, "Anonymous access unexpectedly permitted")
         response = client.get("auth/me").raise_for_status()
         require(response.json()["authenticated"] is False, "Unexpected authenticated session")
-    print("Verified chat, embeddings, reranking, session and access checks")
+    print("Verified chat, embeddings, reranking, OCR, session and access checks")
 
 
 def main(action):
@@ -334,10 +363,21 @@ def main(action):
     if action == "stop":
         stop()
         return
+    os.environ.setdefault("OMP_NUM_THREADS", "4")
     preflight()
     if action == "preflight":
+        if STATE.exists() and PY.exists():
+            run(PY, "scripts/operate.py", "ensure-stopped")
+        return
+    if action == "ensure-stopped":
+        require(not any(map(owned, records().values())), "Stop this checkout before setup")
         return
     cfg = config(action == "setup")
+    if action == "verify":
+        health(cfg)
+        smoke(cfg)
+        run(PY, "scripts/verify_live_workflows.py")
+        return
     if action == "migrate":
         require(not any(map(owned, records().values())), "Stop this checkout before migration")
         run(PY, "-m", "alembic", "-c", "database/alembic.ini", "upgrade", "head")
@@ -369,6 +409,8 @@ def main(action):
     if action == "setup":
         media(True)
         prepare(True, True)
+        run(PADDLE, "scripts/paddle_ocr_worker.py", "--health")
+        run(PY, "scripts/check_media.py")
         run("npm.cmd", "ci", "--no-audit", "--no-fund", cwd=WEB)
     else:
         prepare()
@@ -408,5 +450,9 @@ if __name__ == "__main__":
     try:
         main(sys.argv[1])
     except Exception as error:
+        if type(error).__name__ == "ValidationError":
+            fields = [str(issue["loc"]) for issue in error.errors(include_input=False)]
+            print(f"Invalid .env settings: {fields}. Check docs/TROUBLESHOOTING.md", file=sys.stderr)
+            sys.exit(1)
         print(f"Operation failed: {error}. See docs/TROUBLESHOOTING.md and .run logs.", file=sys.stderr)
         sys.exit(1)

@@ -3,10 +3,13 @@ Set-Location (Split-Path -Parent $PSScriptRoot)
 $env:NEXT_TELEMETRY_DISABLED = '1'
 $env:PYTHONUTF8 = '1'
 $env:HF_HUB_OFFLINE = '1'
+$env:OMP_NUM_THREADS = '4'
+$env:MKL_NUM_THREADS = '4'
 $env:Path = "$PWD\.run\tools;$env:Path"
 $env:DYNAMISM_DATA_DIR = "$PWD\.run\test-data"
 $env:DYNAMISM_REQUIRE_AUTH = 'false'
 $env:DYNAMISM_ASSISTANT_PROVIDER = 'mock' # existing unit-test fixtures only
+if (Test-Path '.run/services.json') { throw 'Stop the managed checkout before rebuilding and testing.' }
 $env:PYTHONPATH = "$PWD\apps\api;$PWD"
 & .\.venv\Scripts\python.exe -m ruff check apps services tests benchmarks scripts
 $failed = ($LASTEXITCODE -ne 0)

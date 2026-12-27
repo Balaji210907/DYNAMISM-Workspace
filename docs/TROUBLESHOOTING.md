@@ -1,148 +1,21 @@
-# DYNAMISM — Troubleshooting
+# Windows troubleshooting
 
-| Field | Value |
+Use `powershell -NoProfile -File .\scripts\doctor.ps1` from the checkout root after setup. Check the first failing command and the relevant .run log. Redact personal paths, tokens and source material before sharing diagnostic output. Never commit .env or logs.
+
+| Symptom | Recovery |
 |---|---|
-| Document | TROUBLESHOOTING.md |
-| Phase | 02 |
-
----
-
-## The header says "API unavailable"
-
-**Cause:** the API process is not running, or it is on another port.
-
-```powershell
-.\scripts\check-health.ps1
-```
-
-If it fails, start the API window (`.\scripts\dev.ps1`) and read its output. A failed
-startup prints a validation error or a traceback; fix that first.
-
-## The API refuses to start with "not a loopback address"
-
-`DYNAMISM_API_HOST` is set to something other than `127.0.0.1`, `localhost` or `::1`.
-Either unset it or set `DYNAMISM_ALLOW_NETWORK_EXPOSURE=true` if you accept the risk.
-Phase 02 has no multi-user authorisation.
-
-## Every request returns 401
-
-`DYNAMISM_LOCAL_TOKEN` is set. Send it:
-
-```powershell
-curl -H "X-Dynamism-Token: <token>" http://127.0.0.1:8000/api/v1/projects
-```
-
-The browser does not send this header by default, so either clear the variable for local
-use or add the token to the client in a later phase.
-
-## A mutating request returns 403 "Origin rejected"
-
-The request came from an origin other than `DYNAMISM_WEB_ORIGIN`. Open the app at the
-configured URL (`http://127.0.0.1:3000` by default), not via a different host name.
-
-## A task stays Queued
-
-No worker is running or the worker crashed. Check `/api/v1/health/worker`; a heartbeat
-older than 60 s reports `degraded`.
-
-```powershell
-$env:PYTHONPATH = "apps/api"
-.\.venv\Scripts\python.exe -m dynamism.worker
-```
-
-## A task fails with FILE_MISSING
-
-A file input references a blob that is no longer on disk. Re-upload the file, create a
-new task, and start it again. The old task keeps the failure record on purpose.
-
-## "database is locked"
-
-Two writers overlap longer than the 5 s busy timeout. Usually a second worker or a manual
-script holds a write transaction. Keep one worker per database and stop stray processes.
-The metrics writer never joins a task transaction, so normal operation does not cause
-this.
-
-## Migrations fail with "Can't locate timezone: UTC"
-
-This happened on a Windows machine without the IANA tz database when Alembic's
-`timezone` option was set. The project removed that option; keep
-`database/alembic.ini` free of `timezone = UTC`.
-
-## Migration says the database is not up to date
-
-Run:
-
-```powershell
-.\scripts\migrate.ps1
-```
-
-If a migration was edited after it was applied, restore the backup and re-apply. Do not
-edit an applied migration in place; add a new one.
-
-## `npm run dev` cannot find modules
-
-```powershell
-cd apps\web
-npm install --no-audit --no-fund
-```
-
-The lockfile is committed; use `npm ci` on a clean checkout.
-
-## `next build` fails with `Cannot find module './<hash>.js'` or `/_document`
-
-A `next dev` process was writing to `.next` while the build ran, or it left child
-processes behind after its window closed. This is a stale build cache, not a code error.
-
-```powershell
-Get-NetTCPConnection -LocalPort 3000 | Select-Object OwningProcess
-Stop-Process -Id <pid> -Force
-cd apps\web
-Remove-Item -Recurse -Force .next
-npm run build
-```
-
-Stop the dev server before a production build. `scripts\test.ps1` does not stop it for you.
-
-## The web build fails on types
-
-```powershell
-cd apps\web
-npm run typecheck
-```
-
-Fix the reported file. Do not disable strict mode.
-
-## Uploads are rejected with 415
-
-The extension is not accepted, or the bytes do not match the extension. Phase 02 checks
-magic bytes for PDF, PNG, JPEG, ZIP-based Office formats, WAV/WebP, MP3 and WebM. A file
-named `.pdf` that is not a PDF is rejected.
-
-## Uploads are rejected with 413
-
-The file exceeds `DYNAMISM_MAX_UPLOAD_MB` (200 by default) or the workspace cap.
-
-## Model status is Unavailable
-
-Expected. No runtime is installed and `models/registry.yaml` has no models. Do not add a
-fake entry to make the badge green; the gateway reports what it can verify.
-
-## The assistant replies "[MOCK PROVIDER]"
-
-Expected in Phase 02. The provider is deterministic and labelled. Real local inference is
-Phase 06 work.
-
-## Port already in use
-
-```powershell
-Get-NetTCPConnection -LocalPort 8000 | Select-Object OwningProcess
-Stop-Process -Id <pid>
-```
-
-Change the port with `DYNAMISM_API_PORT` and set `DYNAMISM_WEB_ORIGIN` to match the web
-origin, not the API port.
-
-## Logs
-
-`<data root>/logs/api.jsonl`. Each line is JSON. Content is never logged; only ids,
-paths, durations and codes.
+| Missing python, node, npm, git or ollama | Use `Get-Command python,node,npm.cmd,git,ollama`. Confirm 64-bit Python 3.12, a current supported Node release and the same PATH in a fresh terminal. |
+| PowerShell refuses to run a script | Check `Get-ExecutionPolicy -List`. Review the downloaded script. If local policy permits, unblock just the reviewed file or obtain an approved signed copy. Follow managed policy. |
+| Dependency installation failed | Verify disk space, HTTPS access and the certificate chain. Check `.venv\Scripts\python.exe -m pip check` and the equivalent command in .venv-paddle. Keep the two environments separate. Stop services and rerun setup after resolving the first error. |
+| Missing compiler or long-path error | Confirm the pinned x64 wheels are available for CPython 3.12. Use a shorter checkout path. Retain the lockfiles. |
+| Address in use | Inspect `Get-NetTCPConnection -State Listen -LocalPort 3000,8000,8100,11434`. Use [alternate ports](DEVELOPMENT_SETUP.md) if another instance owns a port. Never kill all Node or Python processes. |
+| Duplicate or stale service state | Run status then stop from the same checkout. If identity verification fails, inspect .run/services.json and the listener owners. Preserve the state file until you confirm the previous instance has exited. |
+| Web opens but API calls fail | Verify the Web origin matches the exact loopback address, API port and browser URL. Rebuild after changing the API address. Inspect .run/api.log and .run/web.log. |
+| 401, 403 or stale cookies | Sign in with the matching account and the actual database password. First-use values in .env do not reset existing accounts. For concurrent checkouts use distinct browser profiles because localhost cookies can span ports. |
+| Ollama is unreachable | Start the local Ollama app and run `ollama list`. The router uses a single server at 127.0.0.1 port 11434. Compare exact tags and digests with [the manifest](../models/install.json). |
+| Weight download fails or hash differs | Verify space on both the checkout and Ollama volumes. Check the publisher revision. Preserve any mismatched file separately after review. Import an approved snapshot or retry setup. Do not bypass the digest check. |
+| OCR, speech or video unavailable | Check `.venv-paddle\Scripts\python.exe scripts\paddle_ocr_worker.py --health`, the models/paddleocr/official_models directory, the TTS entries and ffmpeg plus ffprobe. Use a legible synthetic scan for the functional test. |
+| GPU not usable or allocation fails | Confirm the driver with `nvidia-smi`. Stop this checkout before switching Torch builds. Use `setup.ps1 -CpuOnly` when CUDA is unavailable. Run one heavy job at a time. CPU vision processing may exceed the configured budget. Inspect actual observations for omissions. |
+| Database busy or migration error | Stop the matching checkout, back up all data and check directory permissions, space and SQLite integrity. Do not reset an existing database. Test migrations on a backup first. |
+| Strict review blocks downloads | Inspect evidence, findings, actor privileges and the exact version approved. Address warnings and request review again. Do not bypass the release policy. |
+| Large tests are slow or skipped | Check installed model files and system speech voices, run tests with the app stopped and inspect the reported skip reasons. CI and unit fixtures do not measure local model quality. |

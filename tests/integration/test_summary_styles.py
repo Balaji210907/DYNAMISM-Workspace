@@ -179,7 +179,8 @@ def test_all_five_summary_layouts_render_html_and_pdf_cleanly() -> None:
     pdf_renderer = PdfRenderer()
 
     for layout in SUMMARY_LAYOUTS:
-        opts = {"definition_id": "writ.executive_brief", "summary_layout": layout}
+        definition_id = "writ.management_memo" if layout == "email_letter" else "writ.executive_brief"
+        opts = {"definition_id": definition_id, "summary_layout": layout}
         model = extract_summary_model(content, opts)
         assert model.layout == layout
 

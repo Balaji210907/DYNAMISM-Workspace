@@ -69,6 +69,16 @@ def download(model, names, scratch):
 def prepare(install=False, deep=False):
     available = tags()
     cache = os.environ.get("DYNAMISM_MODEL_IMPORT")
+    if install:
+        missing_bytes = sum(
+            spec[0]
+            for entry in MANIFEST
+            if "files" in entry
+            for rel, spec in entry["files"].items()
+            if not (MODELS / entry["folder"] / rel).exists()
+        )
+        if shutil.disk_usage(MODELS).free < missing_bytes + 1024**3:
+            raise RuntimeError("Insufficient storage for the missing model files and installation cache")
     for model in MANIFEST:
         ref = model["id"]
         if model["runtime"] == "ollama":

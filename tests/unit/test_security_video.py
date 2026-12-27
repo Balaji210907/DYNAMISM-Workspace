@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 import wave
+from unittest.mock import patch
 
 from dynamism.services.deliverables.renderers import RENDERERS
 from dynamism.services.security.inspection import inspect_bytes
@@ -21,7 +22,6 @@ def _mp4() -> bytes:
             handle.writeframes(frames)
         return buf.getvalue()
 
-    ss.synthesize = fake
     renderer = RENDERERS.for_format("mp4")
     content = {
         "definition_id": "vid.explainer_video",
@@ -29,7 +29,8 @@ def _mp4() -> bytes:
         "metadata": {"language": "en"},
         "sections": [{"id": "s", "title": "S", "blocks": [{"type": "paragraph", "text": "Hello."}]}],
     }
-    return renderer.render(content, options={"format": "mp4", "video_length": "short"})
+    with patch.object(ss, "synthesize", fake):
+        return renderer.render(content, options={"format": "mp4", "video_length": "short"})
 
 
 def test_valid_mp4_passes() -> None:

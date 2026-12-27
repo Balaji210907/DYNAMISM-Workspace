@@ -166,7 +166,9 @@ def test_xlsx_hidden_sheet_cells_are_inspected() -> None:
 
 
 def test_unsupported_format_is_not_reported_as_success() -> None:
-    result = inspection.inspect_bytes("mp4", b"\x00\x00\x00\x18ftypmp42")
+    truncated = inspection.inspect_bytes("mp4", b"\x00\x00\x00\x18ftypmp42")
+    assert truncated.status == "INCOMPLETE" and not truncated.complete
+    result = inspection.inspect_bytes("unknown", b"unknown container")
     assert result.status == "UNSUPPORTED"
     assert result.complete is False
 
