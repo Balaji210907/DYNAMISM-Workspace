@@ -9,8 +9,8 @@ from __future__ import annotations
 from .config import Settings
 from .paths import agents_dir, catalog_dir, repo_root, skills_dir
 from .services.agents.registry import AgentRegistry, load_agent_registry
-from .services.deliverables.registry import DeliverableRegistry, load_deliverable_registry
 from .services.assistant.registries import Registries, load_registries
+from .services.deliverables.registry import DeliverableRegistry, load_deliverable_registry
 from .services.orchestration import admission
 from .services.storage.service import LocalFileStore
 

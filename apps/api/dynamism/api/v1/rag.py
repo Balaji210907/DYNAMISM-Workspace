@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from ...api.deps import db_session, policy
 from ...services.rag import service as rag
-from ...services.security.policy import Action, PolicyEnforcer
+from ...services.security.policy import PolicyEnforcer
 
 router = APIRouter(tags=["rag"], prefix="/rag")
 

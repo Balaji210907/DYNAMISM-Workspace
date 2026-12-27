@@ -27,6 +27,7 @@ canonical 1200px output width.
 
 from __future__ import annotations
 
+import contextlib
 import html
 import io
 import math
@@ -162,10 +163,8 @@ def get_pil_font(role: str, size_px: int):
             try:
                 f = ImageFont.truetype(bahn, size)
                 if hasattr(f, "set_variation_by_name"):
-                    try:
+                    with contextlib.suppress(Exception):
                         f.set_variation_by_name(b"Bold Condensed")
-                    except Exception:
-                        pass
                 return f
             except Exception:
                 pass
@@ -185,10 +184,8 @@ def get_pil_font(role: str, size_px: int):
         try:
             f = ImageFont.truetype(path, size)
             if role == "heading" and path.lower().endswith("bahnschrift.ttf") and hasattr(f, "set_variation_by_name"):
-                try:
+                with contextlib.suppress(Exception):
                     f.set_variation_by_name(b"SemiBold")
-                except Exception:
-                    pass
             return f
         except Exception:
             pass
@@ -284,9 +281,8 @@ _FALLBACK_ICON_CYCLE = (
 def _pick_icon(text: str, index: int, used: set[str] | None = None) -> str:
     low = (text or "").lower()
     for words, icon in _ICON_KEYWORDS:
-        if any(w in low for w in words):
-            if used is None or icon not in used or len(used) >= len(_FALLBACK_ICON_CYCLE):
-                return icon
+        if (any(w in low for w in words)) and (used is None or icon not in used or len(used) >= len(_FALLBACK_ICON_CYCLE)):
+            return icon
     for offset in range(len(_FALLBACK_ICON_CYCLE)):
         cand = _FALLBACK_ICON_CYCLE[(index + offset) % len(_FALLBACK_ICON_CYCLE)]
         if used is None or cand not in used:
@@ -312,16 +308,12 @@ def _clean_text(value: Any) -> str:
 def resolve_infographic_layout(content: dict[str, Any], options: dict[str, Any] | None = None) -> str:
     opts = options or {}
     metadata = content.get("metadata") if isinstance(content.get("metadata"), dict) else {}
-    post_layout = str(opts.get("post_layout") or metadata.get("post_layout") or "").strip().lower()
-    if post_layout == "instagram_post":
-        return "instagram_post"
-    explicit = str(opts.get("infographic_layout") or metadata.get("infographic_layout") or "").strip().lower()
-    if explicit in INFOGRAPHIC_LAYOUTS:
-        return explicit
-
     def_id = str(opts.get("definition_id") or content.get("definition_id") or metadata.get("deliverable_id") or "").strip().lower()
     if def_id == "vis.social_card":
         return "instagram_post"
+    explicit = str(opts.get("infographic_layout") or metadata.get("infographic_layout") or "").strip().lower()
+    if explicit in INFOGRAPHIC_LAYOUTS and explicit != "instagram_post":
+        return explicit
     prompt_text = " ".join(
         [
             str(opts.get("request_text") or ""),
@@ -400,7 +392,6 @@ def _assign_tree_layers(nodes: list[VisualNode], edges: list[VisualEdge]) -> Non
         queue = [n.id for n in nodes if indeg[n.id] == 0]
         if not queue:
             queue = [nodes[0].id]
-        visited_edges: set[tuple[str, str]] = set()
         # Relaxation pass capped cleanly at |V| steps so cycles cannot spin.
         for _ in range(len(nodes)):
             changed = False
@@ -550,7 +541,7 @@ def extract_visual_model(content: dict[str, Any], options: dict[str, Any] | None
                 chart_type = str(blk.get("chart_type") or "bar")
                 chart_labels = [_clean_text(x) for x in (blk.get("labels") or [])][:10]
                 chart_values = [
-                    float(v) for v in (blk.get("values") or [])[:10] if isinstance(v, (int, float))
+                    float(v) for v in (blk.get("values") or [])[:10] if isinstance(v, int | float)
                 ]
 
     # Build normalized items from nodes if timeline/step items weren't explicitly populated.
@@ -581,7 +572,7 @@ def extract_visual_model(content: dict[str, Any], options: dict[str, Any] | None
             if btype in {"diagram", "timeline", "chart"}:
                 continue
             if btype in {"steps", "list", "checklist"}:
-                for it_idx, raw in enumerate(blk.get("items") or []):
+                for _it_idx, raw in enumerate(blk.get("items") or []):
                     txt = _clean_text(raw.get("text") or raw.get("value") if isinstance(raw, dict) else raw)
                     if not txt:
                         continue
@@ -678,7 +669,7 @@ def extract_visual_model(content: dict[str, Any], options: dict[str, Any] | None
 
     # Fill nodes from items if user chose `tree_workflow` on non-diagram blocks.
     if not nodes and items:
-        for idx, it in enumerate(items[:12]):
+        for it in items[:12]:
             nodes.append(
                 VisualNode(
                     id=it.id,
@@ -755,7 +746,7 @@ def _wrap_pil(draw, text: str, font, max_width: float, max_lines: int = 4) -> li
         return lines[:max_lines]
 
     # Pack remaining words into last allowed line with ellipsis if needed
-    rem_idx = sum(len(l.split()) for l in lines)
+    rem_idx = sum(len(line.split()) for line in lines)
     tail = " ".join(words[rem_idx:]).strip()
     if tail:
         while draw.textlength(tail, font=font) > max_width and len(tail) > 4:
@@ -1308,7 +1299,7 @@ def _layout_tree_geometry(model: VisualModel) -> _TreeGeometry:
             for e in model.edges:
                 parents_of.setdefault(e.dst, []).append(e.src)
 
-            def _sort_key(nd: VisualNode, _orig: int) -> tuple[float, int]:
+            def _sort_key(nd: VisualNode, _orig: int, parents_of=parents_of) -> tuple[float, int]:
                 ps = [pos_x_hint[p] for p in parents_of.get(nd.id, []) if p in pos_x_hint]
                 return (sum(ps) / len(ps) if ps else float(_orig) * 100.0, _orig)
 
@@ -1868,7 +1859,7 @@ def _render_winding_timeline_pil(model: VisualModel, image_format: str) -> bytes
     f_tag = get_pil_font("mono", 11 * S)
     f_body = get_pil_font("body", 14 * S)
 
-    for i, ((cx, cy), item) in enumerate(zip(centers, items)):
+    for i, ((cx, cy), item) in enumerate(zip(centers, items, strict=False)):
         col = _gradient_rgb(teal_stops, i / max(1, len(items) - 1))
         _add_soft_shadow_circle(img, cx * S, cy * S, inner_r, blur=20, dx=10, dy=16, alpha=68)
         draw.ellipse([(cx * S) - inner_r, (cy * S) - inner_r, (cx * S) + inner_r, (cy * S) + inner_r], fill=(255, 255, 255, 255))
@@ -1919,7 +1910,7 @@ def _render_winding_timeline_svg(model: VisualModel) -> bytes:
     parts.append(f'<path d="{path_d}" fill="none" stroke="url(#teal-grad)" stroke-width="44" stroke-linecap="round"/>')
     teal_stops = [(72, 184, 206), (46, 131, 166), (34, 87, 119)]
 
-    for i, ((cx, cy), item) in enumerate(zip(centers, items)):
+    for i, ((cx, cy), item) in enumerate(zip(centers, items, strict=False)):
         col_hx = _rgb_to_hex(_gradient_rgb(teal_stops, i / max(1, len(items) - 1)))
         parts.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="98" fill="{col_hx}"/>')
         parts.append(f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="76" fill="#ffffff" filter="url(#medallion-shadow)"/>')
@@ -2007,7 +1998,7 @@ def _render_radial_ring_pil(model: VisualModel, image_format: str) -> bytes:
     sweep = 360.0 / n
 
     # Draw colored segmented donut arcs with crisp white gaps
-    for idx, side, px1, py1, px2, py2 in pills:
+    for idx, *_coordinates in pills:
         col_hx = RADIAL_PALETTE[idx % len(RADIAL_PALETTE)]
         # Right half spans -90..+90; Left half spans +90..+270
         deg0 = -90.0 + idx * sweep + 2.2
@@ -2378,7 +2369,7 @@ def _render_gear_cycle_pil(model: VisualModel, image_format: str) -> bytes:
     f_lbl = get_pil_font("heading", 12 * S)
     f_desc = get_pil_font("body", 11.5 * S)
 
-    for i, (ang_deg, item) in enumerate(zip(angles, items)):
+    for i, (ang_deg, item) in enumerate(zip(angles, items, strict=False)):
         col_rgb = _hex_to_rgb(CYCLE_PALETTE[i % len(CYCLE_PALETTE)])
         ang = math.radians(ang_deg)
         nx, ny = cx + r_orbit * math.cos(ang), cy + r_orbit * math.sin(ang)
@@ -2484,7 +2475,7 @@ def _render_gear_cycle_svg(model: VisualModel) -> bytes:
         dx = cx - dot_span / 2.0 + di * 14.0
         parts.append(f'<circle cx="{dx:.1f}" cy="{ty + 18:.1f}" r="4.5" fill="{CYCLE_PALETTE[di % len(CYCLE_PALETTE)]}"/>')
 
-    for i, (ang_deg, item) in enumerate(zip(angles, items)):
+    for i, (ang_deg, item) in enumerate(zip(angles, items, strict=False)):
         col_hx = CYCLE_PALETTE[i % len(CYCLE_PALETTE)]
         ang = math.radians(ang_deg)
         nx, ny = cx + r_orbit * math.cos(ang), cy + r_orbit * math.sin(ang)

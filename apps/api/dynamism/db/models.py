@@ -613,6 +613,12 @@ class IdempotencyKey(Base):
 
 # Phase 05 tables are declared in a separate module to keep this file readable. The
 # import registers them with ``Base.metadata`` for ``create_all`` and Alembic tests.
+# Phase 12 RBAC accounts, sessions, and supervisor review requests.
+from .auth_models import (  # noqa: E402,F401
+    AuthSession,
+    SupervisorReviewRequest,
+    UserAccount,
+)
 from .ces_models import (  # noqa: E402,F401
     CesContradiction,
     CesEntity,
@@ -628,14 +634,6 @@ from .ces_models import (  # noqa: E402,F401
     EvidenceRecord,
 )
 
-# Phase 08 orchestration tables are also separate. Importing registers them on Base.
-from .workflow_models import (  # noqa: E402,F401
-    Workflow,
-    WorkflowCheckpoint,
-    WorkflowPlan,
-    WorkflowTask,
-)
-
 # Phase 09 transformation and artefact tables. Importing registers them on Base.
 from .deliverable_models import (  # noqa: E402,F401
     Artifact,
@@ -649,9 +647,10 @@ from .review_models import (  # noqa: E402,F401
     ReviewComment,
 )
 
-# Phase 12 RBAC accounts, sessions, and supervisor review requests.
-from .auth_models import (  # noqa: E402,F401
-    AuthSession,
-    SupervisorReviewRequest,
-    UserAccount,
+# Phase 08 orchestration tables are also separate. Importing registers them on Base.
+from .workflow_models import (  # noqa: E402,F401
+    Workflow,
+    WorkflowCheckpoint,
+    WorkflowPlan,
+    WorkflowTask,
 )

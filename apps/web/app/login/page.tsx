@@ -36,10 +36,25 @@ export default function LoginPage() {
   const [reviewerError, setReviewerError] = useState<string | null>(null);
 
   useEffect(() => {
-    api
-      .health()
-      .then(() => setStatus("ready"))
-      .catch(() => setStatus("offline"));
+    let active = true;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const probe = () => {
+      api
+        .health()
+        .then(() => {
+          if (active) setStatus("ready");
+        })
+        .catch(() => {
+          if (!active) return;
+          setStatus("offline");
+          timer = setTimeout(probe, 5000);
+        });
+    };
+    probe();
+    return () => {
+      active = false;
+      if (timer !== null) clearTimeout(timer);
+    };
   }, []);
 
   const submitAdmin = async (event: FormEvent) => {
@@ -278,7 +293,7 @@ export default function LoginPage() {
 
                 <button
                   type="submit"
-                  disabled={adminBusy || status === "offline"}
+                  disabled={adminBusy}
                   className="btn-primary mt-2 w-full !py-2.5"
                 >
                   {adminBusy ? "Signing in…" : "Sign in to Admin Portal"}
@@ -289,14 +304,14 @@ export default function LoginPage() {
 
             <div className="mt-5 flex items-center justify-between gap-2 rounded-xl border border-[#e4e4e7] bg-[#fafafa] px-3 py-2 text-[11px] text-[#52525b]">
               <span>
-                Local demo account: <code className="font-mono font-semibold text-[#0a0a0a]">admin</code> /{" "}
-                <code className="font-mono font-semibold text-[#0a0a0a]">admin123</code>
+                Local account: <code className="font-mono font-semibold text-[#0a0a0a]">admin</code> /{" "}
+                <code className="font-mono font-semibold text-[#0a0a0a]">See local .env for initial password</code>
               </span>
               <button
                 type="button"
                 onClick={() => {
                   setAdminUserId("admin");
-                  setAdminPassword("admin123");
+                  setAdminPassword("");
                 }}
                 className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#fb0000] hover:underline"
               >
@@ -377,7 +392,7 @@ export default function LoginPage() {
 
                 <button
                   type="submit"
-                  disabled={supBusy || status === "offline"}
+                  disabled={supBusy}
                   className="btn mt-2 w-full border border-[#fb0000] bg-[#fb0000] !py-2.5 font-semibold text-white transition-colors hover:border-[#0a0a0a] hover:bg-[#0a0a0a] disabled:opacity-60"
                 >
                   {supBusy ? "Signing in…" : "Sign in to Supervisor Portal"}
@@ -460,7 +475,7 @@ export default function LoginPage() {
 
                 <button
                   type="submit"
-                  disabled={authorBusy || status === "offline"}
+                  disabled={authorBusy}
                   className="btn-primary mt-2 w-full !py-2.5"
                 >
                   {authorBusy ? "Signing in…" : "Sign in to Author Portal"}
@@ -471,14 +486,14 @@ export default function LoginPage() {
 
             <div className="mt-5 flex items-center justify-between gap-2 rounded-xl border border-[#e4e4e7] bg-[#fafafa] px-3 py-2 text-[11px] text-[#52525b]">
               <span>
-                Local demo account: <code className="font-mono font-semibold text-[#0a0a0a]">author</code> /{" "}
-                <code className="font-mono font-semibold text-[#0a0a0a]">author123</code>
+                Local account: <code className="font-mono font-semibold text-[#0a0a0a]">author</code> /{" "}
+                <code className="font-mono font-semibold text-[#0a0a0a]">See local .env for initial password</code>
               </span>
               <button
                 type="button"
                 onClick={() => {
                   setAuthorUserId("author");
-                  setAuthorPassword("author123");
+                  setAuthorPassword("");
                 }}
                 className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#fb0000] hover:underline"
               >
@@ -556,7 +571,7 @@ export default function LoginPage() {
 
                 <button
                   type="submit"
-                  disabled={reviewerBusy || status === "offline"}
+                  disabled={reviewerBusy}
                   className="btn-primary mt-2 w-full !py-2.5"
                 >
                   {reviewerBusy ? "Signing in…" : "Sign in to Reviewer Portal"}
@@ -567,14 +582,14 @@ export default function LoginPage() {
 
             <div className="mt-5 flex items-center justify-between gap-2 rounded-xl border border-[#e4e4e7] bg-[#fafafa] px-3 py-2 text-[11px] text-[#52525b]">
               <span>
-                Local demo account: <code className="font-mono font-semibold text-[#0a0a0a]">reviewer</code> /{" "}
-                <code className="font-mono font-semibold text-[#0a0a0a]">reviewer123</code>
+                Local account: <code className="font-mono font-semibold text-[#0a0a0a]">reviewer</code> /{" "}
+                <code className="font-mono font-semibold text-[#0a0a0a]">See local .env for initial password</code>
               </span>
               <button
                 type="button"
                 onClick={() => {
                   setReviewerUserId("reviewer");
-                  setReviewerPassword("reviewer123");
+                  setReviewerPassword("");
                 }}
                 className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[#fb0000] hover:underline"
               >

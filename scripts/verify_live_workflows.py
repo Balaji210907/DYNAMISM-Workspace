@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import io
 import json
-import sys
+import os
 import time
 from pathlib import Path
 from typing import Any
@@ -20,7 +20,7 @@ from typing import Any
 import httpx
 
 REPO = Path(__file__).resolve().parents[1]
-BASE = "http://127.0.0.1:8000/api/v1"
+BASE = "http://127.0.0.1:" + os.getenv("DYNAMISM_API_PORT", "8000") + "/api/v1"
 CLIENT = httpx.Client(timeout=240.0)
 
 TRANSFORMATION_TERMINAL = {
@@ -85,6 +85,10 @@ def scanned_report_pdf() -> bytes:
 
 
 def main() -> int:
+    if os.environ.get("DYNAMISM_ADMIN_DEFAULT_PASSWORD"):
+        check(CLIENT.post(f"{BASE}/auth/login", json={
+            "user_id": "admin", "password": os.environ["DYNAMISM_ADMIN_DEFAULT_PASSWORD"]
+        }))
     report: dict[str, Any] = {"generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
     project = check(CLIENT.post(f"{BASE}/projects", json={"name": f"Live workflow verification {int(time.time())}"}), 201)
     project_id = project["id"]
@@ -215,7 +219,7 @@ def main() -> int:
             version_id = version_ids[0]
             approval_response = CLIENT.post(
                 f"{BASE}/reviews/{version_id}/approve",
-                json={"note": "Approved after human review of the validated technical report."},
+                json={"note": "Automated acceptance test on a synthetic report."},
             )
             approval_body = approval_response.json() if approval_response.headers.get("content-type", "").startswith("application/json") else {"raw": approval_response.text[:400]}
             report["approval"] = {
@@ -320,7 +324,7 @@ def main() -> int:
     print("workflow", json.dumps(report["workflow"], default=str)[:900])
 
     stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
-    out_path = REPO / "benchmarks" / "results" / f"live-workflows-{stamp}.json"
+    out_path = REPO / ".run" / "benchmarks" / "results" / f"live-workflows-{stamp}.json"
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(report, indent=2, default=str), encoding="utf-8")
     print("written", out_path)

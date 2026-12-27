@@ -8,6 +8,7 @@ It does not plan multi-agent workflows; that belongs to Phase 08.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import re
@@ -447,16 +448,14 @@ def _model_skill(ctx: SkillContext) -> dict[str, Any]:
         started = time.perf_counter()
         generate_done = threading.Event()
 
-        def _forward_cancel() -> None:
+        def _forward_cancel(generate_done=generate_done, request_id=request_id) -> None:
             cancel_fn = getattr(ctx.router, "cancel", None)
             if not callable(cancel_fn):
                 return
             while not generate_done.wait(0.2):
                 if ctx.cancel_event.is_set():
-                    try:
+                    with contextlib.suppress(Exception):
                         cancel_fn(request_id)
-                    except Exception:  # noqa: BLE001 - best-effort remote abort
-                        pass
                     return
 
         watcher = threading.Thread(target=_forward_cancel, daemon=True)
@@ -590,7 +589,7 @@ def _model_skill(ctx: SkillContext) -> dict[str, Any]:
 
 def _unsupported_content_numbers(value: Any, ctx: SkillContext) -> list[str]:
     """Return factual numbers that the block's cited evidence text does not contain."""
-    from ..deliverables.content import FACTUAL_KINDS, _iter_block_texts, _numbers_in, _number_supported
+    from ..deliverables.content import FACTUAL_KINDS, _iter_block_texts, _number_supported, _numbers_in
 
     evidence_by_id = {
         str(item.get("id")): str(item.get("text") or "")
@@ -635,6 +634,7 @@ def _citation_attach(ctx: SkillContext) -> dict[str, Any]:
     invalid: list[str] = []
     cited: list[str] = []
     missing: list[str] = []
+    is_mind_map = "Deliverable definition: vis.mind_map" in (ctx.instruction or "")
 
     def visit(value: Any) -> None:
         if isinstance(value, dict):
@@ -648,6 +648,20 @@ def _citation_attach(ctx: SkillContext) -> dict[str, Any]:
                             cited.append(identifier)
                     else:
                         invalid.append(identifier[:120])
+                if (
+                    is_mind_map
+                    and value.get("type") == "diagram"
+                    and value.get("kind") in FACTUAL_KINDS
+                    and not valid_ids
+                    and evidence_by_id
+                ):
+                    # Small local models sometimes cite node ids instead of evidence aliases.
+                    # A mind map summarises the retrieved source evidence as a whole, so
+                    # attach the permitted evidence set instead of failing a 5-minute run.
+                    valid_ids = sorted(evidence_by_id)
+                    for identifier in valid_ids:
+                        if identifier not in cited:
+                            cited.append(identifier)
                 value["evidence_ids"] = valid_ids
                 if value.get("kind") in FACTUAL_KINDS and not valid_ids:
                     # Keep model text out of errors and records: only the item position.

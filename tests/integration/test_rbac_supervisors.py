@@ -8,7 +8,14 @@ from fastapi.testclient import TestClient
 def test_rbac_admin_creates_supervisors_and_approves_flagged_export(client: TestClient, data_dir) -> None:
     from dynamism.context import get_store
     from dynamism.db.deliverable_models import Artifact, TransformationOutput, TransformationRequest
-    from dynamism.db.models import Deliverable, DeliverableVersion, ExtractedContent, IngestionSource, Project, Task
+    from dynamism.db.models import (
+        Deliverable,
+        DeliverableVersion,
+        ExtractedContent,
+        IngestionSource,
+        Project,
+        Task,
+    )
     from dynamism.db.session import transaction
 
     # 1. Admin login works; supervisor login card rejects admin account

@@ -7,9 +7,8 @@ import json
 
 from docx import Document
 from openpyxl import Workbook, load_workbook
-from pypdf import PdfReader
 from pptx import Presentation
-from pptx.util import Inches
+from pypdf import PdfReader
 
 from phase07_helpers import make_project
 
@@ -235,7 +234,6 @@ def test_new_renderers_produce_valid_files() -> None:
 
 
 def test_rag_index_and_hybrid_search_with_citations(client, session) -> None:
-    from dynamism.db.conversion_models import RagChunk
     from dynamism.db.models import ExtractedContent, ExtractedSegment, IngestionSource
     from dynamism.db.session import transaction
     from dynamism.ids import new_id

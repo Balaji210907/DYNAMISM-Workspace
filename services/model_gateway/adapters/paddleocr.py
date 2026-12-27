@@ -49,7 +49,7 @@ class PaddleOCRAdapter:
         python: Path | None = None,
         worker: Path | None = None,
         cache_home: Path | None = None,
-        health_ttl: float = 60.0,
+        health_ttl: float = 1800.0,
     ) -> None:
         root = _repo_root()
         env_python = os.environ.get("DYNAMISM_PADDLE_PYTHON")
@@ -78,8 +78,13 @@ class PaddleOCRAdapter:
 
     def health(self, *, force: bool = False) -> dict[str, Any]:
         now = time.monotonic()
-        if not force and self._health_cache and now - self._health_cache[0] < self.health_ttl:
-            return self._health_cache[1]
+        if not force and self._health_cache:
+            cached_at, cached_payload = self._health_cache
+            effective_ttl = self.health_ttl if cached_payload.get("status") == "ok" else min(self.health_ttl, 30.0)
+            if (now - cached_at) < effective_ttl and (
+                cached_payload.get("status") != "ok" or self._available_locally()
+            ):
+                return cached_payload
         if not self._available_locally():
             payload = {
                 "status": "unavailable",
@@ -94,7 +99,7 @@ class PaddleOCRAdapter:
                     text=True,
                     encoding="utf-8",
                     errors="replace",
-                    timeout=90,
+                    timeout=30,
                     env=self._env(),
                 )
                 body = json.loads((completed.stdout or "").strip().splitlines()[-1]) if completed.stdout.strip() else {}
@@ -148,12 +153,7 @@ class PaddleOCRAdapter:
     ) -> dict[str, Any]:
         if not self._available_locally():
             raise AdapterError("RUNTIME_UNAVAILABLE", "The isolated PaddleOCR environment is not installed.")
-        if not (self.cache_home / "official_models").is_dir():
-            # The model weights must exist before an offline request; a first request may
-            # fetch them, but this adapter reports a missing cache honestly.
-            cached = False
-        else:
-            cached = True
+        cached = (self.cache_home / "official_models").is_dir()
         job = {
             "image_base64": image_base64,
             "filename": filename,

@@ -585,7 +585,7 @@ def _export_eligibility(
     audience = _expected_audience(session, artifacts[0] if artifacts else None, output)
     strict_incomplete = bool(get_settings().security_block_on_incomplete)
     for artifact in artifacts:
-        summary = security_service.artifact_security_summary(artifact)
+        security_service.artifact_security_summary(artifact)
         reason = security_service.release_block_reason(
             artifact, strict_incomplete=strict_incomplete, expected_audience=audience
         )

@@ -1,26 +1,22 @@
-﻿# DYNAMISM — run every automated check. Exits non-zero on the first failure.
-
-$ErrorActionPreference = "Stop"
-$root = Split-Path -Parent $PSScriptRoot
-Set-Location $root
-$env:PYTHONPATH = "apps\api"
-
-function Step($name, $block) {
-    Write-Host ""
-    Write-Host "== $name ==" -ForegroundColor Cyan
-    & $block
-    if ($LASTEXITCODE -ne 0) {
-        Write-Host "$name FAILED (exit $LASTEXITCODE)" -ForegroundColor Red
-        exit $LASTEXITCODE
+$ErrorActionPreference = 'Stop'
+Set-Location (Split-Path -Parent $PSScriptRoot)
+$env:NEXT_TELEMETRY_DISABLED = '1'
+$env:PYTHONUTF8 = '1'
+$env:HF_HUB_OFFLINE = '1'
+$env:Path = "$PWD\.run\tools;$env:Path"
+$env:DYNAMISM_DATA_DIR = "$PWD\.run\test-data"
+$env:DYNAMISM_REQUIRE_AUTH = 'false'
+$env:DYNAMISM_ASSISTANT_PROVIDER = 'mock' # existing unit-test fixtures only
+$env:PYTHONPATH = "$PWD\apps\api;$PWD"
+& .\.venv\Scripts\python.exe -m ruff check apps services tests benchmarks scripts
+$failed = ($LASTEXITCODE -ne 0)
+& .\.venv\Scripts\python.exe -m pytest --cov=dynamism --cov-report=term --cov-fail-under=60 -ra -q
+if ($LASTEXITCODE) { $failed = $true }
+Push-Location apps\web
+try {
+    foreach ($step in 'typecheck','test','build') {
+        & npm.cmd run $step
+        if ($LASTEXITCODE) { $failed = $true }
     }
-    Write-Host "$name OK" -ForegroundColor Green
-}
-
-Step "Python lint" { & .\.venv\Scripts\ruff.exe check apps services tests benchmarks scripts }
-Step "Python tests" { & .\.venv\Scripts\python.exe -m pytest --cov=dynamism --cov-report=term-missing --cov-fail-under=60 -q }
-Step "Frontend typecheck" { Push-Location apps\web; npm run typecheck; $code = $LASTEXITCODE; Pop-Location; exit $code }
-Step "Frontend tests" { Push-Location apps\web; npm test; $code = $LASTEXITCODE; Pop-Location; exit $code }
-Step "Frontend build" { Push-Location apps\web; npm run build; $code = $LASTEXITCODE; Pop-Location; exit $code }
-
-Write-Host ""
-Write-Host "All checks passed." -ForegroundColor Green
+} finally { Pop-Location }
+if ($failed) { throw 'One or more checks failed.' }

@@ -440,7 +440,6 @@ def search(
     rerank_applied = False
     rerank_model: str | None = None
     rerank_error: str | None = None
-    rerank_reranked = False
     if rerank and scored:
         # The cross-encoder reranks a wider candidate pool, then the top_k slice is taken.
         pool = scored[: min(len(scored), max(top_k * 3, 20))]
@@ -458,7 +457,6 @@ def search(
                 pool.sort(key=lambda entry: (-float(entry.get("rerank_score") or 0.0), -float(entry["score"])))
                 scored = pool + scored[len(pool):]
                 rerank_applied = True
-                rerank_reranked = True
             else:
                 rerank_error = "Reranker returned a different number of scores than candidates."
         except Exception as exc:  # noqa: BLE001 - honest fallback to fused score order

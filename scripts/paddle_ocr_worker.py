@@ -67,7 +67,7 @@ def _clean_box(points: object) -> list[list[float]]:
     box: list[list[float]] = []
     try:
         values = list(points)  # type: ignore[arg-type]
-        if len(values) == 4 and all(isinstance(item, (int, float)) for item in values):
+        if len(values) == 4 and all(isinstance(item, int | float) for item in values):
             x1, y1, x2, y2 = (float(item) for item in values)
             return [[round(x1, 1), round(y1, 1)], [round(x2, 1), round(y1, 1)], [round(x2, 1), round(y2, 1)], [round(x1, 1), round(y2, 1)]]
         for point in values:

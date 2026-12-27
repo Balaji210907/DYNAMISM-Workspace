@@ -50,7 +50,7 @@ def main(argv: list[str] | None = None) -> int:
     target = Path(args.output) if args.output else REPO_ROOT / "models" / "diarization"
     target.mkdir(parents=True, exist_ok=True)
 
-    segment_dir = target / "pyannote-segmentation-3-0"
+    segment_dir = target / "sherpa-onnx-pyannote-segmentation-3-0"
     if (segment_dir / "model.onnx").is_file():
         print(f"Segmentation model already present in {segment_dir}.")
     else:

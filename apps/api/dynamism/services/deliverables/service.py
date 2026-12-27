@@ -112,6 +112,9 @@ MIME_TYPES = {
     "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     "svg": "image/svg+xml",
+    "wav": "audio/wav",
+    "mp3": "audio/mpeg",
+    "mp4": "video/mp4",
     "png": "image/png",
     "jpg": "image/jpeg",
     "jpeg": "image/jpeg",
@@ -143,6 +146,30 @@ DETAIL_PHRASES = {
     "detailed": "Use a detailed treatment with supporting evidence for each point.",
     "comprehensive": "Use a comprehensive treatment covering all relevant evidence and limitations.",
 }
+AUDIO_STYLE_VALUES = ("story", "summary")
+AUDIO_LENGTH_VALUES = ("short", "middle", "indepth")
+AUDIO_VOICE_VALUES = ("female", "male")
+AUDIO_LANGUAGE_VALUES = ("en", "hi", "ta")
+VIDEO_STYLE_VALUES = (
+    "auto",
+    "classic",
+    "whiteboard",
+    "kawaii",
+    "anime",
+    "watercolour",
+    "retro",
+    "heritage",
+    "papercraft",
+    "editorial",
+    "midnight",
+    "paper",
+)
+VIDEO_ANIMATION_VALUES = ("calm", "buildup", "kinetic", "cinematic", "playful")
+VIDEO_LENGTH_VALUES = ("short", "middle", "indepth")
+VIDEO_FORMAT_VALUES = ("auto", "explainer", "cinematic", "short")
+VIDEO_FOCUS_VALUES = ("auto", "business", "technical", "future", "custom")
+VIDEO_VOICE_VALUES = ("female", "male")
+VIDEO_LANGUAGE_VALUES = ("en", "hi", "ta")
 OBJECTIVE_PHRASES = {
     "inform": "Objective: inform the reader.",
     "explain": "Objective: explain the subject clearly.",
@@ -286,6 +313,40 @@ def normalize_config(
         errors.append({"field": "objective", "reason": f"Objective must be one of: {', '.join(OBJECTIVES)}."})
     if style not in STYLES:
         errors.append({"field": "style", "reason": f"Style must be one of: {', '.join(STYLES)}."})
+    audio_style = str(source.get("audio_style") or "summary").strip().lower()
+    audio_length = str(source.get("audio_length") or "short").strip().lower()
+    audio_voice = str(source.get("audio_voice") or "female").strip().lower()
+    audio_language = str(source.get("audio_language") or "en").strip().lower()
+    if audio_style not in AUDIO_STYLE_VALUES:
+        errors.append({"field": "audio_style", "reason": f"Audio style must be one of: {', '.join(AUDIO_STYLE_VALUES)}."})
+    if audio_length not in AUDIO_LENGTH_VALUES:
+        errors.append({"field": "audio_length", "reason": f"Audio length must be one of: {', '.join(AUDIO_LENGTH_VALUES)}."})
+    if audio_voice not in AUDIO_VOICE_VALUES:
+        errors.append({"field": "audio_voice", "reason": f"Audio voice must be one of: {', '.join(AUDIO_VOICE_VALUES)}."})
+    if audio_language not in AUDIO_LANGUAGE_VALUES:
+        errors.append({"field": "audio_language", "reason": f"Audio language must be one of: {', '.join(AUDIO_LANGUAGE_VALUES)}."})
+    video_style = str(source.get("video_style") or "editorial").strip().lower()
+    video_animation = str(source.get("video_animation") or "calm").strip().lower()
+    video_length = str(source.get("video_length") or "short").strip().lower()
+    video_voice = str(source.get("video_voice") or "female").strip().lower()
+    video_language = str(source.get("video_language") or "en").strip().lower()
+    video_format = str(source.get("video_format") or "explainer").strip().lower()
+    video_focus = str(source.get("video_focus") or "auto").strip().lower()
+    video_focus_note = str(source.get("video_focus_note") or "").strip()[:400]
+    if video_style not in VIDEO_STYLE_VALUES:
+        errors.append({"field": "video_style", "reason": f"Video style must be one of: {', '.join(VIDEO_STYLE_VALUES)}."})
+    if video_animation not in VIDEO_ANIMATION_VALUES:
+        errors.append({"field": "video_animation", "reason": f"Video animation must be one of: {', '.join(VIDEO_ANIMATION_VALUES)}."})
+    if video_length not in VIDEO_LENGTH_VALUES:
+        errors.append({"field": "video_length", "reason": f"Video length must be one of: {', '.join(VIDEO_LENGTH_VALUES)}."})
+    if video_format not in VIDEO_FORMAT_VALUES:
+        errors.append({"field": "video_format", "reason": f"Video format must be one of: {', '.join(VIDEO_FORMAT_VALUES)}."})
+    if video_focus not in VIDEO_FOCUS_VALUES:
+        errors.append({"field": "video_focus", "reason": f"Video focus must be one of: {', '.join(VIDEO_FOCUS_VALUES)}."})
+    if video_voice not in VIDEO_VOICE_VALUES:
+        errors.append({"field": "video_voice", "reason": f"Video voice must be one of: {', '.join(VIDEO_VOICE_VALUES)}."})
+    if video_language not in VIDEO_LANGUAGE_VALUES:
+        errors.append({"field": "video_language", "reason": f"Video language must be one of: {', '.join(VIDEO_LANGUAGE_VALUES)}."})
     if errors:
         first = errors[0]
         raise DynamismError(
@@ -302,6 +363,18 @@ def normalize_config(
         "detail_level": detail_level,
         "objective": objective,
         "style": style,
+        "audio_style": audio_style,
+        "audio_length": audio_length,
+        "audio_voice": audio_voice,
+        "audio_language": audio_language,
+        "video_style": video_style,
+        "video_animation": video_animation,
+        "video_length": video_length,
+        "video_format": video_format,
+        "video_focus": video_focus,
+        "video_focus_note": video_focus_note,
+        "video_voice": video_voice,
+        "video_language": video_language,
     }
 
 
@@ -547,12 +620,12 @@ def _block_text_items(block: dict[str, Any]) -> list[dict[str, str]]:
                 )
                 skip = {"id", "type", "kind", "evidence_ids", "source_id", "from", "to", "checked"}
                 seen_fields: set[str] = set()
-                for field in [*preferred, *[k for k in entry.keys() if k not in preferred and k not in skip]]:
+                for field in [*preferred, *[k for k in entry if k not in preferred and k not in skip]]:
                     if field in seen_fields or field in skip:
                         continue
                     seen_fields.add(field)
                     value = entry.get(field)
-                    if value is None or isinstance(value, (list, dict)) or str(value).strip() == "":
+                    if value is None or isinstance(value, list | dict) or str(value).strip() == "":
                         continue
                     if field == "unit":
                         if parts:
@@ -563,7 +636,7 @@ def _block_text_items(block: dict[str, Any]) -> list[dict[str, str]]:
                     parts = [
                         str(value).strip()
                         for k, value in entry.items()
-                        if k not in skip and not isinstance(value, (list, dict)) and str(value).strip()
+                        if k not in skip and not isinstance(value, list | dict) and str(value).strip()
                     ]
                 add(": ".join(parts[:3]) if len(parts) >= 2 else (parts[0] if parts else ""))
             else:
@@ -709,9 +782,8 @@ def _normalise_block(block: dict[str, Any]) -> tuple[dict[str, Any] | None, bool
 
     if kind == "timeline":
         events = block.get("events")
-        if isinstance(events, list) and events:
-            if all(isinstance(event, dict) and str(event.get("label") or "").strip() for event in events):
-                return block, False
+        if (isinstance(events, list) and events) and (all(isinstance(event, dict) and str(event.get('label') or '').strip() for event in events)):
+            return block, False
         items = _block_text_items(block)
         if len(items) > 1:
             return as_list(items), True
@@ -728,7 +800,7 @@ def _normalise_block(block: dict[str, Any]) -> tuple[dict[str, Any] | None, bool
             and labels
             and len(labels) == len(values)
             and all(isinstance(label, str) and label.strip() for label in labels)
-            and all(isinstance(value, (int, float)) and not isinstance(value, bool) for value in values)
+            and all(isinstance(value, int | float) and not isinstance(value, bool) for value in values)
         ):
             return block, False
         items = _block_text_items(block)
@@ -758,17 +830,16 @@ def repair_content_grounding(
     if not isinstance(content, dict):
         return repairs
     declared = str(content.get("definition_id") or "").strip()
-    if declared in {"", definition.id, f"{definition.id}@{definition.version}"}:
-        if declared != definition.id:
-            content["definition_id"] = definition.id
-            repairs.append("definition_id_normalised")
+    if (declared in {'', definition.id, f'{definition.id}@{definition.version}'}) and (declared != definition.id):
+        content["definition_id"] = definition.id
+        repairs.append("definition_id_normalised")
     sections = content.get("sections")
     if not isinstance(sections, list):
         return repairs
     usable = {eid: str(text or "") for eid, text in evidence_texts.items() if eid in allowed_ids and text}
     evidence_tokens = {eid: _content_tokens(text) for eid, text in usable.items()}
     factual_kinds = {"direct_observation", "source_derived_claim"}
-    declared_section_ids = set(definition.section_ids())
+    set(definition.section_ids())
     required_section_ids = set(definition.required_section_ids())
     kept_sections: list[Any] = []
     seen_texts: set[str] = set()
@@ -1086,6 +1157,21 @@ def build_generation_instruction(
             "chart (labels:[...], values:[numbers]), metrics (items:[{label,value,unit}]), or list/steps. "
             "Emit 4 to 8 concise connected nodes/events/steps grounded strictly in the evidence; never repeat phrases."
         )
+    if definition.id == "vis.mind_map":
+        lines.append(
+            "Mind Map structure (strict): Emit the single required section id=map containing ONE diagram block with type 'diagram' and kind 'source_derived_claim'. "
+            "Build a clean concept tree from the evidence: exactly one root node (group 'root') with a short topic label; "
+            "4 to 6 branch nodes (group 'branch') connected root -> branch; each branch has 2 to 4 concise child nodes "
+            "(group 'leaf') connected branch -> child. Node ids are short and unique (n1, n2, ...). "
+            "Node labels are short title-case phrases of 1 to 5 words (never sentences, no markdown, no bullets, no citations). "
+            "Node detail is one short factual sentence (max 12 words) grounded in the cited evidence; leave detail as an empty string when not needed. "
+            "Every node has exactly one parent edge from the root down (a tree, no cycles, no cross-links); edges use from -> to node ids. "
+            "Do NOT put evidence_ids, kind, type or any extra field inside nodes or edges; only id, label, group, detail belong on a node and from, to belong on an edge. "
+            "The diagram block itself MUST have an evidence_ids array containing ONLY short evidence ids copied exactly from the EVIDENCE section (for example [\"E1\",\"E2\"]). Never use node ids, brackets, commas inside a string, made-up ids or long evd_ ids in evidence_ids. "
+            "Output shape example (replace labels and evidence ids with real content): "
+            '{"definition_id":"vis.mind_map","title":"Topic Mind Map","sections":[{"id":"map","title":"Mind Map","blocks":[{"type":"diagram","kind":"source_derived_claim","title":"Concept Map","evidence_ids":["E1","E2"],"nodes":[{"id":"n1","label":"Central Topic","group":"root","detail":""},{"id":"n2","label":"Key Branch","group":"branch","detail":"Short fact from source."}],"edges":[{"from":"n1","to":"n2"}]}]}],"citations":[],"gaps":[]}. '
+            "If the user or Additional instructions asks for a focus, depth or specific branch names, follow it while keeping the tree shape."
+        )
     if definition.id in SUMMARY_DELIVERABLE_IDS:
         requested_sum_layout = str((output_constraints or {}).get("summary_layout") or "").strip().lower()
         sum_hint = (
@@ -1098,20 +1184,18 @@ def build_generation_instruction(
             "highlights (4 to 8 actionable points), concrete next recommendations, and key_values/metrics when supported "
             "strictly by cited evidence."
         )
-    elif (output_constraints or {}).get("communication_template") == "email_letter" or definition.id == "writ.management_memo":
-        if str((output_constraints or {}).get("communication_template") or "").strip().lower() == "email_letter":
-            lines.append(
-                "Formal Business Email / Plain-Paper Letter format (English ONLY): Compose clear, concise business-letter "
-                "prose in English across Purpose (why you are writing), Background & Findings (concise supporting facts from evidence), "
-                "and Recommendations (specific request and formal thank-you). Never translate outside English."
-            )
-    if str((output_constraints or {}).get("post_layout") or "").strip().lower() == "instagram_post" or definition.id == "vis.social_card":
-        if str((output_constraints or {}).get("post_layout") or "").strip().lower() == "instagram_post" or definition.id == "vis.social_card":
-            lines.append(
-                "Instagram Post Pill Guide format (English ONLY): Emit a diagram block with exactly 4 themed pill cards as nodes "
-                "(short 1-3 word labels like topic headings, and 2-3 crisp bullets separated by ' | ' inside detail), connected "
-                "sequentially 1 -> 2 -> 3 -> 4, grounded in cited evidence in English only."
-            )
+    elif definition.id == "writ.management_memo":
+        lines.append(
+            "Formal Business Email / Plain-Paper Letter format (English ONLY): Compose clear, concise business-letter "
+            "prose in English across Purpose (why you are writing), Background & Findings (concise supporting facts from evidence), "
+            "and Recommendations (specific request and formal thank-you). Never translate outside English."
+        )
+    elif definition.id == "vis.social_card":
+        lines.append(
+            "Instagram Post Pill Guide format (English ONLY): Emit a diagram block with exactly 4 themed pill cards as nodes "
+            "(short 1-3 word labels like topic headings, and 2-3 crisp bullets separated by ' | ' inside detail), connected "
+            "sequentially 1 -> 2 -> 3 -> 4, grounded in cited evidence in English only."
+        )
     sg_name = str((output_constraints or {}).get("style_guide_name") or config.get("style_guide_name") or "").strip()
     sg_instructions = str((output_constraints or {}).get("style_guide_instructions") or "").strip()
     sg_citation = str((output_constraints or {}).get("citation_style") or config.get("citation_style") or "").strip()
@@ -1225,21 +1309,18 @@ def output_to_dict(output: TransformationOutput) -> dict[str, Any]:
     }
 
 
-def request_to_dict(session: Session, request: TransformationRequest, *, include_outputs: bool = True) -> dict[str, Any]:
-    from ...db.auth_models import SupervisorReviewRequest
-    from ..auth import service as auth_service
-
+def _build_request_dict(
+    request: TransformationRequest,
+    *,
+    workflow: Workflow | None,
+    latest_sup_review_dict: dict[str, Any] | None,
+    include_outputs: bool = True,
+    compact: bool = False,
+) -> dict[str, Any]:
     outputs = sorted(request.outputs, key=lambda item: item.ordinal)
-    workflow = session.get(Workflow, request.workflow_id) if request.workflow_id else None
     artifacts_total = sum(len(output.artifacts) for output in outputs)
     review_scope = _loads(request.review_scope_json, {})
     created_by = review_scope.get("_created_by") if isinstance(review_scope, dict) else None
-    latest_sup_review = session.execute(
-        select(SupervisorReviewRequest)
-        .where(SupervisorReviewRequest.transformation_id == request.id)
-        .order_by(SupervisorReviewRequest.created_at.desc())
-        .limit(1)
-    ).scalar_one_or_none()
     payload: dict[str, Any] = {
         "id": request.id,
         "transformation_id": request.id,
@@ -1253,14 +1334,14 @@ def request_to_dict(session: Session, request: TransformationRequest, *, include
         "deliverable_ids": _loads(request.deliverable_ids_json, []),
         "formats": _loads(request.formats_json, {}),
         "status": request.status,
-        "timeline": _loads(request.timeline_json, []),
-        "timings": _loads(request.timings_json, {}),
+        "timeline": [] if compact else _loads(request.timeline_json, []),
+        "timings": {} if compact else _loads(request.timings_json, {}),
         "warnings": _loads(request.warnings_json, []),
-        "source_refs": _loads(request.source_refs_json, {}),
+        "source_refs": {} if compact else _loads(request.source_refs_json, {}),
         "review_source_version_id": request.review_source_version_id,
-        "review_scope": review_scope if isinstance(review_scope, dict) else {},
+        "review_scope": {} if compact else (review_scope if isinstance(review_scope, dict) else {}),
         "created_by": created_by,
-        "supervisor_review": auth_service.review_request_to_dict(session, latest_sup_review) if latest_sup_review else None,
+        "supervisor_review": latest_sup_review_dict,
         "error_code": request.error_code,
         "error_detail": request.error_detail,
         "output_count": len(outputs),
@@ -1273,6 +1354,65 @@ def request_to_dict(session: Session, request: TransformationRequest, *, include
     if include_outputs:
         payload["outputs"] = [output_to_dict(output) for output in outputs]
     return payload
+
+
+def requests_to_dicts(
+    session: Session,
+    requests: list[TransformationRequest],
+    *,
+    include_outputs: bool = False,
+    compact: bool = False,
+) -> list[dict[str, Any]]:
+    if not requests:
+        return []
+    from ...db.auth_models import SupervisorReviewRequest
+    from ..auth import service as auth_service
+
+    workflow_ids = sorted({req.workflow_id for req in requests if req.workflow_id})
+    workflows_by_id: dict[str, Workflow] = {}
+    if workflow_ids:
+        for wf in session.execute(select(Workflow).where(Workflow.id.in_(workflow_ids))).scalars():
+            workflows_by_id[wf.id] = wf
+
+    req_ids = [req.id for req in requests]
+    sup_by_req: dict[str, dict[str, Any]] = {}
+    for sr in session.execute(
+        select(SupervisorReviewRequest)
+        .where(SupervisorReviewRequest.transformation_id.in_(req_ids))
+        .order_by(SupervisorReviewRequest.created_at.desc())
+    ).scalars():
+        if sr.transformation_id not in sup_by_req:
+            sup_by_req[sr.transformation_id] = auth_service.review_request_to_dict(session, sr)
+
+    return [
+        _build_request_dict(
+            req,
+            workflow=workflows_by_id.get(req.workflow_id or ""),
+            latest_sup_review_dict=sup_by_req.get(req.id),
+            include_outputs=include_outputs,
+            compact=compact,
+        )
+        for req in requests
+    ]
+
+
+def request_to_dict(session: Session, request: TransformationRequest, *, include_outputs: bool = True) -> dict[str, Any]:
+    from ...db.auth_models import SupervisorReviewRequest
+    from ..auth import service as auth_service
+
+    workflow = session.get(Workflow, request.workflow_id) if request.workflow_id else None
+    latest_sup_review = session.execute(
+        select(SupervisorReviewRequest)
+        .where(SupervisorReviewRequest.transformation_id == request.id)
+        .order_by(SupervisorReviewRequest.created_at.desc())
+        .limit(1)
+    ).scalar_one_or_none()
+    return _build_request_dict(
+        request,
+        workflow=workflow,
+        latest_sup_review_dict=auth_service.review_request_to_dict(session, latest_sup_review) if latest_sup_review else None,
+        include_outputs=include_outputs,
+    )
 
 
 # --------------------------------------------------------------------------- create
@@ -1295,7 +1435,7 @@ def create_transformation(
     review_scope: dict[str, Any] | None = None,
     enforcer: PolicyEnforcer,
 ) -> tuple[TransformationRequest, bool]:
-    settings = get_settings()
+    get_settings()
     enforcer.enforce(Action.DELIVERABLE_WRITE, project_id=project_id)
     enforcer.enforce(Action.WORKFLOW_WRITE, project_id=project_id)
     enforcer.enforce(Action.AGENT_RUN, project_id=project_id)
@@ -1347,8 +1487,26 @@ def create_transformation(
         session, registry, deliverable_ids=deliverable_ids, request_text=text
     )
     all_summary = bool(resolved_list) and all(item.definition.id in SUMMARY_DELIVERABLE_IDS for item in resolved_list)
+    config_source = dict(config_values or {})
+    for audio_key in (
+        "audio_style",
+        "audio_length",
+        "audio_voice",
+        "audio_language",
+        "video_style",
+        "video_animation",
+        "video_length",
+        "video_format",
+        "video_focus",
+        "video_focus_note",
+        "video_voice",
+        "video_language",
+    ):
+        constraint_value = str((output_constraints or {}).get(audio_key) or "").strip()
+        if constraint_value and not str(config_source.get(audio_key) or "").strip():
+            config_source[audio_key] = constraint_value
     config = normalize_config(
-        config_values or {},
+        config_source,
         allowed_languages=SUMMARY_LANGUAGES if all_summary else SUPPORTED_LANGUAGES,
     )
     summary_lang = str((output_constraints or {}).get("summary_language") or "").strip().lower()
@@ -2123,6 +2281,12 @@ def finalize_request(request_id: str) -> None:
             _set_status(session, request, RENDERING, emit_event=False)
             for fmt in requested_formats:
                 renderer = RENDERERS.for_format(fmt)
+                is_summary_def = definition.id in SUMMARY_DELIVERABLE_IDS
+                is_audio_def = fmt in {"wav", "mp3"}
+                is_video_def = fmt == "mp4"
+                is_email_def = definition.id == "writ.management_memo"
+                is_post_def = definition.id == "vis.social_card"
+                is_infographic_def = definition.id.startswith("vis.") and not is_post_def and definition.id != "vis.mind_map"
                 options = {
                     "format": fmt,
                     "include_notes": bool(template.include_notes) if template else False,
@@ -2133,23 +2297,43 @@ def finalize_request(request_id: str) -> None:
                         wf_output_constraints.get("infographic_layout")
                         or (content.get("metadata") or {}).get("infographic_layout")
                         or ""
-                    ),
+                    )
+                    if is_infographic_def
+                    else "",
                     "summary_layout": str(
                         wf_output_constraints.get("summary_layout")
                         or (content.get("metadata") or {}).get("summary_layout")
                         or ""
-                    ),
-                    "summary_language": str(effective_config.get("language") or "en"),
+                    )
+                    if is_summary_def
+                    else "",
+                    "summary_language": str(effective_config.get("language") or "en") if is_summary_def else "en",
                     "communication_template": str(
                         wf_output_constraints.get("communication_template")
                         or (content.get("metadata") or {}).get("communication_template")
                         or ""
-                    ),
+                    )
+                    if is_email_def
+                    else "",
                     "post_layout": str(
                         wf_output_constraints.get("post_layout")
                         or (content.get("metadata") or {}).get("post_layout")
                         or ""
-                    ),
+                    )
+                    if is_post_def
+                    else "",
+                    "audio_style": str(effective_config.get("audio_style") or "summary") if is_audio_def else "",
+                    "audio_length": str(effective_config.get("audio_length") or "short") if is_audio_def else "",
+                    "audio_voice": str(effective_config.get("audio_voice") or "female") if is_audio_def else "",
+                    "audio_language": str(effective_config.get("audio_language") or "en") if is_audio_def else "",
+                    "video_style": str(effective_config.get("video_style") or "editorial") if is_video_def else "",
+                    "video_animation": str(effective_config.get("video_animation") or "calm") if is_video_def else "",
+                    "video_length": str(effective_config.get("video_length") or "short") if is_video_def else "",
+                    "video_format": str(effective_config.get("video_format") or "explainer") if is_video_def else "",
+                    "video_focus": str(effective_config.get("video_focus") or "auto") if is_video_def else "",
+                    "video_focus_note": str(effective_config.get("video_focus_note") or "") if is_video_def else "",
+                    "video_voice": str(effective_config.get("video_voice") or "female") if is_video_def else "",
+                    "video_language": str(effective_config.get("video_language") or "en") if is_video_def else "",
                 }
                 render_started = time.perf_counter()
                 try:
@@ -2167,8 +2351,13 @@ def finalize_request(request_id: str) -> None:
 
                 validate_started = time.perf_counter()
                 validation_content = dict(content)
-                if fmt in {"png", "jpg", "jpeg"}:
+                if fmt in {"png", "jpg", "jpeg", "wav", "mp3"}:
                     validation_content["_render_format"] = fmt
+                if fmt in {"wav", "mp3"}:
+                    validation_content["_audio_style"] = str(options.get("audio_style") or "summary")
+                    validation_content["_audio_length"] = str(options.get("audio_length") or "short")
+                if fmt == "mp4":
+                    validation_content["_video_length"] = str(options.get("video_length") or "short")
                 try:
                     artifact_validation = renderer.validate(data, validation_content)
                 except Exception as exc:  # noqa: BLE001

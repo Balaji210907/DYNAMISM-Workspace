@@ -29,7 +29,7 @@ def _render(definition, fmt: str, content: dict, options: dict | None = None):
     opts = {"format": fmt, "include_notes": False, **(options or {})}
     data = renderer.render(content, options=opts)
     validation_content = dict(content)
-    if fmt in {"png", "jpg", "jpeg"}:
+    if fmt in {"png", "jpg", "jpeg", "wav", "mp3", "mp4"}:
         validation_content["_render_format"] = fmt
     result = renderer.validate(data, validation_content)
     return data, result, renderer
@@ -85,7 +85,7 @@ def test_every_active_definition_renders_and_validates_all_declared_formats() ->
 def test_every_active_definition_validates_structured_content() -> None:
     registry = _registry()
     active = [item for item in registry.all() if item.selectable]
-    assert len(active) == 160
+    assert len(active) == 163
     for item in active:
         definition = item.definition
         content = default_content(definition, EVIDENCE_ID)

@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import html
 import io
-import json
 
 from PIL import Image
 from pypdf import PdfReader
 
+from dynamism.paths import repo_root
 from dynamism.services.deliverables.content import inject_content_metadata, validate_content
 from dynamism.services.deliverables.infographics import extract_visual_model
 from dynamism.services.deliverables.registry import load_deliverable_registry
@@ -19,7 +19,6 @@ from dynamism.services.deliverables.summaries import (
     extract_summary_model,
     render_summary_html,
 )
-from dynamism.paths import repo_root
 
 
 def _sample_summary_content(language: str = "en") -> dict:

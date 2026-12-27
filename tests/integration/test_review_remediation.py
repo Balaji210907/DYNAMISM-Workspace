@@ -8,6 +8,8 @@ import io
 import json
 import zipfile
 
+from dynamism.paths import repo_root
+from dynamism.services.deliverables.registry import load_deliverable_registry
 from phase08_helpers import patched_router
 from phase09_helpers import TERMINAL, DeliverableRouter, default_content, seed_task, submit_transformation
 
@@ -32,8 +34,7 @@ def _wait(client, transformation_id: str, *, timeout: float = 60.0):
         time.sleep(0.05)
     raise AssertionError(f"transformation {transformation_id} did not finish; last status {last.get('status')}")
 
-from dynamism.paths import repo_root
-from dynamism.services.deliverables.registry import load_deliverable_registry
+
 
 
 def _registry():

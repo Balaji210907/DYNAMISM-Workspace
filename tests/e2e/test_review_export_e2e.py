@@ -10,11 +10,10 @@ import io
 import json
 import time
 
-from phase08_helpers import patched_router
-from phase09_helpers import TERMINAL, DeliverableRouter, default_content, seed_task, submit_transformation
-
 from dynamism.paths import repo_root
 from dynamism.services.deliverables.registry import load_deliverable_registry
+from phase08_helpers import patched_router
+from phase09_helpers import TERMINAL, DeliverableRouter, default_content, seed_task, submit_transformation
 
 
 def _registry():

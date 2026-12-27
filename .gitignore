@@ -35,3 +35,22 @@ models/rerank/
 # OS noise
 .DS_Store
 Thumbs.db
+
+# Host runtime, local secrets and verification outputs
+/models/tts/
+/models/**/.cache/
+.env.*
+!.env.example
+*.pem
+*.pfx
+*.key
+*.log
+*.sqlite*
+*.db-shm
+*.db-wal
+*.bundle
+*.zip
+*.tar.bz2
+/benchmarks/results/live-*.json
+/.idea/
+/.vscode/

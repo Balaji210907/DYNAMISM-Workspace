@@ -114,7 +114,7 @@ def main() -> int:
                 single_statuses.append(final["status"])
                 for key in TIMING_KEYS:
                     value = final.get("timings", {}).get(key)
-                    if isinstance(value, (int, float)):
+                    if isinstance(value, int | float):
                         single_timings[key].append(float(value))
             for _ in range(MULTI_RUNS):
                 fixture = seed_task(client, "Deliverables benchmark multi")
@@ -143,7 +143,7 @@ def main() -> int:
                 multi_statuses.append(final["status"])
                 for key in TIMING_KEYS:
                     value = final.get("timings", {}).get(key)
-                    if isinstance(value, (int, float)):
+                    if isinstance(value, int | float):
                         multi_timings[key].append(float(value))
     report = {
         "generated_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),

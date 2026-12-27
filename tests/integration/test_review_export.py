@@ -8,11 +8,10 @@ import io
 import json
 import zipfile
 
-from phase08_helpers import patched_router
-from phase09_helpers import DeliverableRouter, default_content, seed_task, submit_transformation, wait_for
-
 from dynamism.paths import repo_root
 from dynamism.services.deliverables.registry import load_deliverable_registry
+from phase08_helpers import patched_router
+from phase09_helpers import DeliverableRouter, default_content, seed_task, submit_transformation, wait_for
 
 
 def _registry():

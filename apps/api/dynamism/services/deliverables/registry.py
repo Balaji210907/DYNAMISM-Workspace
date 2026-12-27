@@ -556,17 +556,15 @@ class DeliverableRegistry:
         seen: set[str] = set()
         # 1. Explicit definition ids mentioned anywhere in the request.
         for definition_id in sorted(self._definitions):
-            if re.search(r"(?<![a-z0-9_.])" + re.escape(definition_id) + r"(?![a-z0-9_.])", needle):
-                if definition_id not in seen:
-                    found.append(self._resolved[definition_id])
-                    seen.add(definition_id)
+            if (re.search('(?<![a-z0-9_.])' + re.escape(definition_id) + '(?![a-z0-9_.])', needle)) and (definition_id not in seen):
+                found.append(self._resolved[definition_id])
+                seen.add(definition_id)
         # 2. Exact definition names (longest name first to avoid partial matches).
         for item in sorted(self.all(), key=lambda entry: len(entry.definition.name), reverse=True):
             name = item.definition.name.casefold()
-            if len(name) >= 6 and re.search(r"(?<![a-z0-9])" + re.escape(name) + r"(?![a-z0-9])", needle):
-                if item.definition.id not in seen:
-                    found.append(item)
-                    seen.add(item.definition.id)
+            if (len(name) >= 6 and re.search('(?<![a-z0-9])' + re.escape(name) + '(?![a-z0-9])', needle)) and (item.definition.id not in seen):
+                found.append(item)
+                seen.add(item.definition.id)
         # 3. Approved natural-language aliases.
         for aliases, definition_id in NL_ALIASES:
             if definition_id in seen or definition_id not in self._resolved:

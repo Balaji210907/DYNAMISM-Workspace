@@ -123,10 +123,7 @@ class DeliverableRouter:
             self.calls.append({"definition_id": definition_id, "messages": messages, **kwargs})
             self.prompt_texts.append(text)
             entry = self.definitions.get(definition_id)
-            if isinstance(entry, list):
-                value = entry.pop(0) if entry else None
-            else:
-                value = entry
+            value = (entry.pop(0) if entry else None) if isinstance(entry, list) else entry
         if self.delay:
             time.sleep(self.delay)
         if value is None:
@@ -189,7 +186,26 @@ def submit_transformation(client, fixture: dict[str, Any], **body: Any):
         payload["deliverable_formats"] = deliverable_formats
     for key, value in config.items():
         mapped = "detail_level" if key == "detail" else key
-        if mapped in {"audience", "tone", "language", "detail_level", "objective", "style"}:
+        if mapped in {
+            "audience",
+            "tone",
+            "language",
+            "detail_level",
+            "objective",
+            "style",
+            "audio_style",
+            "audio_length",
+            "audio_voice",
+            "audio_language",
+            "video_style",
+            "video_animation",
+            "video_length",
+            "video_format",
+            "video_focus",
+            "video_focus_note",
+            "video_voice",
+            "video_language",
+        }:
             payload[mapped] = value
     return client.post("/api/v1/transformations", json=payload)
 
@@ -208,8 +224,9 @@ def wait_for(client, transformation_id: str, *, timeout: float = 40.0) -> dict[s
 
 
 def claim_count(task_id: str) -> int:
-    from dynamism.db.models import Claim
     from sqlalchemy import func, select
+
+    from dynamism.db.models import Claim
 
     with transaction() as session:
         return int(session.execute(select(func.count()).select_from(Claim).where(Claim.task_id == task_id)).scalar_one())

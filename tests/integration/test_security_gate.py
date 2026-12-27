@@ -4,11 +4,10 @@ from __future__ import annotations
 
 import json
 
-from phase08_helpers import patched_router
-from phase09_helpers import DeliverableRouter, default_content, seed_task, submit_transformation, wait_for
-
 from dynamism.paths import repo_root
 from dynamism.services.deliverables.registry import load_deliverable_registry
+from phase08_helpers import patched_router
+from phase09_helpers import DeliverableRouter, default_content, seed_task, submit_transformation, wait_for
 
 
 def _registry():
@@ -76,7 +75,7 @@ def test_transformation_with_personal_data_is_blocked_for_executive_audience(cli
     assert body["release_blocked"] is True
     assert body["gate"]["outcome"] in {"FAIL", "BLOCKED"}
     assert body["findings"]
-    assert all("alice@example.com" != item["masked_value"] for item in body["findings"])
+    assert all(item["masked_value"] != "alice@example.com" for item in body["findings"])
     gates = client.get(f"/api/v1/security/gates?resource_id={artifact['id']}").json()
     assert gates["count"] >= 1
 
