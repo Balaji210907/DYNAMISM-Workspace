@@ -11,8 +11,8 @@ DYNAMISM turns local documents, text, URLs, images and recordings into evidence-
 Use a native x64 environment with Git, Python 3.12, Node.js and npm, Windows PowerShell and a running local Ollama server. Initial setup requires network access or a prepared cache. Opening a script on GitHub only displays the file. Run it locally in a cloned checkout.
 
 ```powershell
-git clone https://github.com/Balaji210907/DYNAMISM.git
-cd DYNAMISM
+git clone https://github.com/Balaji210907/DYNAMISM-Workspace.git
+cd DYNAMISM-Workspace
 powershell -NoProfile -File .\scripts\setup.ps1
 ```
 
