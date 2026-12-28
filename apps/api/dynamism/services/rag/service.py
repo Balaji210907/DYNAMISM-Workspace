@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 
 from ...context import get_settings
 from ...db.conversion_models import RagChunk
-from ...db.models import ExtractedContent, ExtractedSegment, IngestionSource, Task
+from ...db.models import ExtractedContent, ExtractedSegment, IngestionSource, MultimodalObservation, Task
 from ...errors import DynamismError, ErrorCode
 from ...ids import new_id
 from ...paths import repo_root
@@ -101,6 +101,61 @@ def _embed(texts: list[str]) -> tuple[list[list[float]] | None, str | None, str 
         return None, None, f"{type(exc).__name__}: {exc}"[:300]
 
 
+def _source_text(session: Session, source: IngestionSource, segments: list[ExtractedSegment]):
+    """Use native text first, then extracted OCR for pages without text.
+
+    Do not turn captions, summaries or interpretation candidates into source text.
+    """
+    native_pages = set()
+    for segment in segments:
+        if not (segment.text or "").strip():
+            continue
+        native_pages.add(segment.page_number)
+        fields = ("location_type", "page_number", "slide_number", "sheet_name", "row_number", "section_path")
+        yield segment.text, {k: getattr(segment, k) for k in fields if getattr(segment, k) is not None}
+
+    observations = session.scalars(
+        select(MultimodalObservation).where(
+            MultimodalObservation.source_id == source.id,
+            MultimodalObservation.project_id == source.project_id,
+            MultimodalObservation.task_id == source.task_id,
+            MultimodalObservation.evidence_class == "extracted",
+            MultimodalObservation.validation_status.not_in(["rejected", "invalid", "failed"]),
+            MultimodalObservation.observation_type.in_(["ocr_text", "page_ocr_text"]),
+        ).order_by(MultimodalObservation.created_at, MultimodalObservation.id)
+    )
+    pages = {}
+    for row in observations:
+        if not row.text.strip():
+            continue
+        try:
+            raw = json.loads(row.locator_json or "{}")
+        except ValueError:
+            continue
+        if not isinstance(raw, dict):
+            continue
+        page = raw.get("page_number")
+        if page is not None and not isinstance(page, int):
+            continue
+        if page in native_pages:
+            continue
+        pages.setdefault(page, []).append((row, raw))
+    for page, rows in pages.items():
+        # A page transcript and its bounding boxes contain the same text.
+        page_rows = [pair for pair in rows if pair[0].observation_type == "page_ocr_text"]
+        seen = set()
+        for row, raw in page_rows or rows:
+            if row.text.strip() in seen:
+                continue
+            seen.add(row.text.strip())
+            location = {"location_type": row.observation_type, "observation_id": row.id}
+            if page is not None:
+                location["page_number"] = page
+            if isinstance(raw.get("bbox"), list):
+                location["bbox"] = raw["bbox"]
+            yield row.text, location
+
+
 def index_sources(
     session: Session,
     *,
@@ -143,32 +198,19 @@ def index_sources(
         content = session.execute(
             select(ExtractedContent).where(ExtractedContent.source_id == source.id)
         ).scalar_one_or_none()
-        if content is None:
-            continue
-        segments = list(
-            session.execute(
-                select(ExtractedSegment)
-                .where(ExtractedSegment.content_id == content.id)
-                .order_by(ExtractedSegment.ordinal)
-            ).scalars()
-        )
+        segments = list(session.scalars(
+            select(ExtractedSegment)
+            .where(ExtractedSegment.content_id == content.id)
+            .order_by(ExtractedSegment.ordinal)
+        )) if content is not None else []
         source_name = source.original_filename or source.source_name
         source_task_id = source.task_id
         chunk_index = 0
-        for segment in segments:
-            for piece in _split_text(segment.text):
+        for body, location in _source_text(session, source, segments):
+            for piece in _split_text(body):
                 if len(planned) >= MAX_INDEX_CHUNKS:
                     break
-                locator = {
-                    "source_name": source_name,
-                    "location_type": segment.location_type,
-                    "page_number": segment.page_number,
-                    "slide_number": segment.slide_number,
-                    "sheet_name": segment.sheet_name,
-                    "row_number": segment.row_number,
-                    "section_path": segment.section_path,
-                }
-                locator = {key: value for key, value in locator.items() if value is not None}
+                locator = {"source_name": source_name, **location}
                 planned.append(
                     {
                         "source_id": source.id,

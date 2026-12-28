@@ -342,6 +342,17 @@ def _user_prompt(ctx: SkillContext) -> str:
         )
     else:
         parts.append("EVIDENCE: no permitted evidence was available for this task.")
+    if ctx.skill_loaded.manifest.id == "deliverable.composition":
+        parts.append(
+            "For every factual block use one short verbatim source statement in the requested "
+            "language where possible. Preserve its subject, quantity, unit, polarity and qualifiers. "
+            "Cite only its matching evidence_ids on the block. Do not infer causes, effects or "
+            "policies. Separate any requested analysis or recommendations from observations. "
+            "When evidence is absent record a gap. Return only the required JSON object. "
+            "Every section needs id, title, blocks. Every block needs type, kind and evidence_ids. "
+            "Use objects with a text field for list items and strings for table cells. "
+            "Include citations and gaps arrays, even if empty."
+        )
     return "\n\n".join(parts)
 
 
@@ -414,10 +425,6 @@ def _model_skill(ctx: SkillContext) -> dict[str, Any]:
         {"role": "system", "content": _system_prompt(ctx)},
         {"role": "user", "content": _user_prompt(ctx)},
     ]
-    prompt_hash = hashlib.sha256(
-        json.dumps(messages, ensure_ascii=False, sort_keys=True).encode("utf-8")
-    ).hexdigest()
-    prompt_chars = sum(len(item["content"]) for item in messages)
     # Release any SQLite write lock held by earlier tool, skill and audit rows before
     # the long model call, so control requests (cancel, pause) can write concurrently.
     ctx.session.commit()
@@ -436,6 +443,10 @@ def _model_skill(ctx: SkillContext) -> dict[str, Any]:
             raise ExecutionFailed(ErrorCode.INFERENCE_TIMEOUT.value, "The agent wall-clock limit was reached.")
         deadline_ms = max(200, int(remaining * 1000) - 200)
         request_id = new_id("inf")
+        prompt_hash = hashlib.sha256(
+            json.dumps(messages, ensure_ascii=False, sort_keys=True).encode("utf-8")
+        ).hexdigest()
+        prompt_chars = sum(len(item["content"]) for item in messages)
         call_meta: dict[str, Any] = {
             "request_id": request_id,
             "capability": capability,
@@ -466,7 +477,7 @@ def _model_skill(ctx: SkillContext) -> dict[str, Any]:
                 capability=capability,
                 priority="normal",
                 max_output_tokens=manifest.model_requirements.max_output_tokens,
-                temperature=manifest.model_requirements.temperature,
+                temperature=0.0 if skill.id == "deliverable.composition" else manifest.model_requirements.temperature,
                 response_format={"type": "json", "schema": manifest.output_schema},
                 deadline_ms=deadline_ms,
                 project_id=ctx.task.project_id,
@@ -479,6 +490,17 @@ def _model_skill(ctx: SkillContext) -> dict[str, Any]:
             ctx.state["model_ms"] += elapsed
             call_meta.update({"status": "error", "error_code": exc.code.value, "duration_ms": round(elapsed, 2)})
             ctx.state["model_calls"].append(call_meta)
+            if (exc.code == ErrorCode.SCHEMA_VALIDATION_FAILED
+                    and skill.id == "deliverable.composition" and attempt < max_attempts):
+                # The gateway may reject a malformed response before returning parsed JSON.
+                # Retry within the existing model-call, cancellation and time budgets.
+                call_meta["status"] = "schema_invalid"
+                messages = [*messages, {"role": "user", "content": (
+                    "The response did not match the schema. Regenerate from the original evidence. "
+                    "Keep sections brief and use simple paragraph blocks where possible. "
+                    "Return definition_id, title, sections, citations and gaps. No extra fields."
+                )}]
+                continue
             if exc.code == ErrorCode.INFERENCE_CANCELLED:
                 raise ExecutionCancelled() from exc
             if exc.code in {ErrorCode.MODEL_UNAVAILABLE, ErrorCode.CAPABILITY_UNAVAILABLE}:

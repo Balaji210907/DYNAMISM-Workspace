@@ -303,3 +303,41 @@ def test_rag_index_and_hybrid_search_with_citations(client, session) -> None:
     assert top["locator"]["page_number"] == 1
     status = client.get(f"/api/v1/rag/status?project_id={project_id}").json()
     assert status["chunks"] >= 1
+
+
+def test_rag_indexes_extracted_ocr_once_with_source_and_page(client, session):
+    from dynamism.db.models import IngestionSource, MultimodalObservation
+    from dynamism.db.session import transaction
+    from dynamism.ids import new_id
+
+    project = make_project(client, "OCR retrieval")
+    task = client.post("/api/v1/tasks", json={
+        "project_id": project, "title": "Scan",
+        "inputs": [{"kind": "prompt", "text": "Report", "text_role": "source"}],
+    }).json()["id"]
+    source = new_id("src")
+    with transaction() as db:
+        db.add(IngestionSource(id=source, project_id=project, task_id=task, source_type="file",
+                               source_name="scan.pdf", ingestion_status="COMPLETED", extraction_status="COMPLETED"))
+        db.flush()
+        for kind, cls, page, text in [
+            ("page_ocr_text", "extracted", 1, "North delivered 120 units"),
+            ("ocr_text", "extracted", 1, "North delivered"),
+            ("ocr_text", "extracted", 2, "South delivered 80 units"),
+            ("ocr_text", "inferred", 3, "Ungrounded projection"),
+            ("document_summary", "extracted", 4, "Summary"),
+        ]:
+            db.add(MultimodalObservation(
+                id=new_id("obs"), project_id=project, task_id=task, source_id=source,
+                modality="document", observation_type=kind, text=text,
+                evidence_class=cls, locator_json=json.dumps({"page_number": page}), adapter_id="test",
+            ))
+    params = {"project_id": project, "task_id": task}
+    for _ in range(2):
+        result = client.post("/api/v1/rag/index", json={**params, "embed": False})
+        assert result.json()["chunks_indexed"] == 2
+    hits = client.post("/api/v1/rag/search", json={**params, "query": "South delivered 80"}).json()["items"]
+    assert hits[0]["text"] == "South delivered 80 units"
+    assert hits[0]["locator"]["page_number"] == 2
+    assert hits[0]["locator"]["observation_id"]
+    assert hits[0]["citation"]["source_id"] == source

@@ -56,7 +56,14 @@ from ..security import audit
 from ..security import service as security_service
 from ..security.policy import Action, PolicyEnforcer
 from ..storage.service import sanitize_filename
-from .content import GAP_TEXT, _iter_block_texts, inject_content_metadata, validate_content
+from .content import (
+    GAP_TEXT,
+    NUMERIC_TOKEN,
+    _iter_block_texts,
+    _number_supported,
+    inject_content_metadata,
+    validate_content,
+)
 from .registry import (
     AUDIENCES,
     BLOCK_TYPES,
@@ -517,7 +524,6 @@ STOPWORDS = {
     "only", "own", "same", "so", "too", "very", "all", "above", "any", "each", "has", "have", "had",
     "do", "does", "did", "there", "here", "when", "where", "which", "who", "whom", "what", "how",
 }
-_NUMBER_TOKEN = re.compile(r"(?<![A-Za-z0-9])\d+(?:[.,]\d+)*%?(?![A-Za-z0-9])")
 
 
 def _content_tokens(text: str) -> set[str]:
@@ -526,22 +532,6 @@ def _content_tokens(text: str) -> set[str]:
         for token in re.findall(r"[a-z0-9]{2,}", (text or "").casefold())
         if token not in STOPWORDS and not token.isdigit()
     }
-
-
-def _number_in_text(token: str, text: str) -> bool:
-    variants = {token, token.replace(",", ""), token.replace("%", ""), token.rstrip("%").replace(",", "")}
-    folded = (text or "").casefold()
-    if any(variant and variant.casefold() in folded for variant in variants):
-        return True
-    # Dates and grouped numbers can change separators between evidence and output
-    # (2026-01-10 becomes 20260110, 1,200 becomes 1200). Compare whole numeric tokens.
-    digits = re.sub(r"\D", "", token)
-    if digits:
-        for match in re.finditer(r"(?<![A-Za-z])\d+(?:[-/.,]\d+)*(?![A-Za-z])", text or ""):
-            if re.sub(r"\D", "", match.group()) == digits:
-                return True
-    return False
-
 
 
 def _gap_paragraph() -> dict[str, Any]:
@@ -839,7 +829,6 @@ def repair_content_grounding(
     usable = {eid: str(text or "") for eid, text in evidence_texts.items() if eid in allowed_ids and text}
     evidence_tokens = {eid: _content_tokens(text) for eid, text in usable.items()}
     factual_kinds = {"direct_observation", "source_derived_claim"}
-    set(definition.section_ids())
     required_section_ids = set(definition.required_section_ids())
     kept_sections: list[Any] = []
     seen_texts: set[str] = set()
@@ -930,7 +919,7 @@ def repair_content_grounding(
             valid_ids = [eid for eid in current_ids if eid in usable]
             text = " ".join(_iter_block_texts(block))
             tokens = _content_tokens(text)
-            numbers = [token for token in _NUMBER_TOKEN.findall(text) if any(ch.isdigit() for ch in token)]
+            numbers = [token for token in NUMERIC_TOKEN.findall(text) if any(ch.isdigit() for ch in token)]
             factual = kind in factual_kinds
             if not text.strip():
                 continue
@@ -938,11 +927,11 @@ def repair_content_grounding(
             cited_overlap = (
                 len(tokens & _content_tokens(cited_text)) / len(tokens) if tokens and cited_text else 0.0
             )
-            missing_numbers = [token for token in numbers if not _number_in_text(token, cited_text)]
+            missing_numbers = [token for token in numbers if not _number_supported(token, cited_text)]
             added: list[str] = []
             remaining_missing: list[str] = []
             for token in missing_numbers:
-                supporters = [eid for eid, body in usable.items() if _number_in_text(token, body)]
+                supporters = [eid for eid, body in usable.items() if _number_supported(token, body)]
                 if not supporters:
                     remaining_missing.append(token)
                     continue
@@ -2116,8 +2105,7 @@ def finalize_request(request_id: str) -> None:
                     content = merged
 
             # Deterministic grounding repair before validation: attach the permitted
-            # evidence that actually supports each block and remove numbers that no
-            # permitted evidence contains.
+            # closest candidate citations. Validation still checks the resulting numbers.
             repairs = repair_content_grounding(content, definition, allowed_ids, evidence_texts)
             if not isinstance(content.get("citations"), list):
                 content["citations"] = []
