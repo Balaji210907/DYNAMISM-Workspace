@@ -3,8 +3,8 @@
 Accept the invitation while signed in to your own GitHub account. Use the same account for Git Credential Manager. Never use another contributor’s password or token. Changes enter main through a reviewed pull request, including changes by the owner.
 
 ```powershell
-git clone https://github.com/Balaji210907/DYNAMISM-Workspace.git
-cd DYNAMISM-Workspace
+git clone https://github.com/Balaji210907/DYNAMISM.git
+cd DYNAMISM
 git config --local user.name "Your name"
 git config --local user.email "Your verified GitHub or GitHub no-reply address"
 git fetch origin
@@ -24,5 +24,5 @@ Choose only your own row. The owner maintains main and uses a short-lived topic 
 2. Follow [Windows setup](docs/DEVELOPMENT_SETUP.md). Implement a focused change and add a regression test. Use synthetic sources. Keep credentials, raw uploads, databases, archives, logs, environments, weights and generated artifacts out of Git.
 3. Run `powershell -NoProfile -File .\scripts\test.ps1` with services stopped. Verify affected workflows against real models and reopen exports. Record skips, failures, hardware and reproduction steps. CI covers a smaller set.
 4. Inspect `git status --short` and `git diff`. Stage individual files with `git add -- path/to/changed-file`. Review `git diff --cached --stat`, `git diff --cached --check` and `git diff --cached` for sensitive material. Commit only work you performed with `git commit -m "Describe the implemented contribution"`. Use the push command above.
-5. Open a [pull request](https://github.com/Balaji210907/DYNAMISM-Workspace/compare) into main. Explain the change, risks, test evidence and any data migration or rollback. Address feedback in new commits, push again, resolve conversations and request another review.
+5. Open a [pull request](https://github.com/Balaji210907/DYNAMISM/compare) into main. Explain the change, risks, test evidence and any data migration or rollback. Address feedback in new commits, push again, resolve conversations and request another review.
 6. The maintainer verifies one independent approval, green **Windows checks**, applicable real-device checks and resolved conversations before merging. Retain assigned branches. Never force-push or delete main. Apply these rules manually if GitHub cannot enforce protection. Do not fabricate commits or contribution statistics.

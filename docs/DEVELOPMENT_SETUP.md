@@ -13,6 +13,8 @@ powershell -NoProfile -File .\scripts\setup.ps1
 
 The Windows installer creates two isolated environments. [Application pins](../apps/api/requirements-windows.lock) cover the API, worker, test suite and multimedia packages. [Paddle pins](../apps/api/requirements-paddle.lock) keep the incompatible tokenizer version out of the API interpreter. The default Torch build is 2.16.0 CPU. On a compatible NVIDIA host, `powershell -NoProfile -File .\scripts\setup.ps1 -Cuda128` requests the original Torch 2.11.0+cu128 wheel from PyTorch and checks CUDA. This preference persists under .run. Use `-CpuOnly` to switch back. Ollama selects its own device. Do not load several large vision and language jobs concurrently.
 
+The legacy rebuild switches `-SkipModels` and `-SkipOllama` prevent downloads for the corresponding runtimes. Their required weights must already be present and pass validation.
+
 Setup restores the npm lock, builds Next.js, verifies the model files, starts the gateway, starts the API and waits for SQLite migrations, then starts the worker and web server. FFmpeg and ffprobe on PATH are reused. If missing, a SHA-256 checked [Windows essentials build](https://www.gyan.dev/ffmpeg/builds/) is extracted under .run/tools. This is a local dependency, excluded from the source tree. Ollama is externally managed and is never stopped by these scripts.
 
 ## Configuration

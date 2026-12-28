@@ -1,9 +1,9 @@
-param([switch]$Cuda128, [switch]$CpuOnly)
+param([switch]$Cuda128, [switch]$CpuOnly, [switch]$SkipModels, [switch]$SkipOllama)
 # Native installation. All dependency and build errors are fatal.
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path -Parent $PSScriptRoot)
 foreach ($name in 'git','python','node','npm.cmd','ollama') {
-    if (-not (Get-Command $name -ErrorAction SilentlyContinue)) { throw "Missing $name. See docs/SETUP.md." }
+    if (-not (Get-Command $name -ErrorAction SilentlyContinue)) { throw "Missing $name. See docs/DEVELOPMENT_SETUP.md." }
 }
 function Invoke-Checked {
     param([string]$Exe, [string[]]$Arguments)
@@ -33,4 +33,7 @@ foreach ($item in @(@('.venv','windows'),@('.venv-paddle','paddle'))) {
     }
     Invoke-Checked $exe @('-m','pip','check')
 }
-Invoke-Checked '.venv\Scripts\python.exe' @('scripts/operate.py','setup')
+$setupArgs = @('scripts/operate.py','setup')
+if ($SkipModels) { $setupArgs += '-SkipModels' }
+if ($SkipOllama) { $setupArgs += '-SkipOllama' }
+Invoke-Checked '.venv\Scripts\python.exe' $setupArgs

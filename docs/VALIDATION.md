@@ -20,9 +20,15 @@ Windows 11 Home build 26300, 25,459,679,232 bytes of physical memory, NVIDIA RTX
 | Retrieval | Code indexes extracted segments | Text input produced a cited hybrid result with reranking. A scan with OCR observations alone produced zero searchable chunks |
 | Media | Source includes English, Hindi and Tamil voices | All three synthesized WAV data. Local diarization and Whisper recovered the English test phrase |
 | Rendering | Stale test assumptions about formats and counts | Nine renderer tests passed with FFmpeg and actual weights, including validation across all selectable definitions |
-| Five outputs | Template isolation fixtures included | One run blocked a report with an invalid evidence reference and completed four siblings. Unapproved export returned 409. A six-slide deck retained evidence and regional figures. Shape bounds fit the slide. Faithfulness flags still required review |
+| Five outputs | Template isolation fixtures included | Two runs blocked a report for an invalid reference or schema and completed four siblings. A detailed request produced all five, with a PDF held for security review. Unapproved export returned 409. A six-slide deck retained evidence and regional figures. Shape bounds fit the slide. Faithfulness flags still required review |
 
 Live approval requests above simulate reviewer actions on synthetic data. They do not represent a person's approval of the generated content. Render checks do not substitute for visual review on the target machine. This machine also ran other workloads during timing tests. A CPU vision run was interrupted under memory pressure. No independent Windows host was available.
+
+## Regression findings
+
+A PDF renderer writes compact creation and modification dates. Some timestamps passed the card checksum. Inspection now recognizes complete, valid PDF dates only in those two fields and preserves the date prefix so adjacent metadata cannot form a phone number. Other fields and malformed dates remain subject to the original checks. Existing blocked versions stay blocked.
+
+Two setup runs kept the same configuration and four downloaded files matched byte for byte. Editing one brief required new approval. Regeneration preserved the sibling summary and version identifier. These checks used an isolated clone on the reference machine with verified imports. A complete cold download and a physically disconnected host remain separate checks.
 
 ## Repeat on an independent Windows machine
 

@@ -56,7 +56,7 @@ def preflight():
         "Use Windows with 64-bit Python 3.12.",
     )
     for exe in ("git", "node", "npm.cmd", "ollama"):
-        require(shutil.which(exe), f"Missing {exe}. See docs/SETUP.md")
+        require(shutil.which(exe), f"Missing {exe}. See docs/DEVELOPMENT_SETUP.md")
     node = sp.check_output(["node", "--version"], text=True).strip()
     require(int(node[1:].split(".")[0]) >= 20, "Install Node 20 or later. Tested on 24.")
     free = shutil.disk_usage(ROOT).free
@@ -380,7 +380,21 @@ def main(action):
         return
     if action == "migrate":
         require(not any(map(owned, records().values())), "Stop this checkout before migration")
-        run(PY, "-m", "alembic", "-c", "database/alembic.ini", "upgrade", "head")
+        import argparse
+
+        parser = argparse.ArgumentParser()
+        parser.add_argument("-Down", action="store_true")
+        parser.add_argument("-Revision", default="head")
+        opts = parser.parse_args(sys.argv[2:])
+        run(
+            PY,
+            "-m",
+            "alembic",
+            "-c",
+            "database/alembic.ini",
+            "downgrade" if opts.Down else "upgrade",
+            opts.Revision,
+        )
         return
     if action == "status":
         health(cfg)
@@ -408,7 +422,7 @@ def main(action):
     STATE.unlink(missing_ok=True)
     if action == "setup":
         media(True)
-        prepare(True, True)
+        prepare(True, True, skip_models="-SkipModels" in sys.argv, skip_ollama="-SkipOllama" in sys.argv)
         run(PADDLE, "scripts/paddle_ocr_worker.py", "--health")
         run(PY, "scripts/check_media.py")
         run("npm.cmd", "ci", "--no-audit", "--no-fund", cwd=WEB)

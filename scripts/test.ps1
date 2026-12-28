@@ -15,6 +15,11 @@ $env:PYTHONPATH = "$PWD\apps\api;$PWD"
 $failed = ($LASTEXITCODE -ne 0)
 & .\.venv\Scripts\python.exe -m pytest --cov=dynamism --cov-report=term --cov-fail-under=60 -ra -q
 if ($LASTEXITCODE) { $failed = $true }
+$apiPort = if ($env:DYNAMISM_API_PORT) { $env:DYNAMISM_API_PORT } else {
+    & .\.venv\Scripts\python.exe -c "from dotenv import dotenv_values; print(int(dotenv_values('.env').get('DYNAMISM_API_PORT', '8000')))"
+}
+if (-not $apiPort) { throw 'Check DYNAMISM_API_PORT in .env' }
+$env:NEXT_PUBLIC_API_BASE_URL = "http://127.0.0.1:$apiPort/api/v1"
 Push-Location apps\web
 try {
     foreach ($step in 'typecheck','test','build') {

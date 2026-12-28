@@ -66,7 +66,7 @@ def download(model, names, scratch):
                     shutil.copyfileobj(src, dest)
 
 
-def prepare(install=False, deep=False):
+def prepare(install=False, deep=False, *, skip_models=False, skip_ollama=False):
     available = tags()
     cache = os.environ.get("DYNAMISM_MODEL_IMPORT")
     if install:
@@ -82,7 +82,7 @@ def prepare(install=False, deep=False):
     for model in MANIFEST:
         ref = model["id"]
         if model["runtime"] == "ollama":
-            if ref not in available and install:
+            if ref not in available and install and not skip_ollama:
                 storage = Path(os.getenv("OLLAMA_MODELS", Path.home() / ".ollama/models"))
                 if shutil.disk_usage(storage.anchor or ".").free < model["installed_bytes"] * 2:
                     raise RuntimeError("Insufficient Ollama storage")
@@ -99,7 +99,7 @@ def prepare(install=False, deep=False):
             dest = folder / name
             if not dest.resolve().is_relative_to(MODELS.resolve()):
                 raise ValueError("Unexpected model path")
-            if dest.exists() or not install:
+            if dest.exists() or not install or skip_models:
                 verify(dest, spec, deep)
             else:
                 missing.append(name)

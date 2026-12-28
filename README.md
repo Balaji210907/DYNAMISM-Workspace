@@ -2,15 +2,17 @@
 
 DYNAMISM turns local documents, text, URLs, images and recordings into evidence-linked deliverables. A reviewer can examine the claims behind a report, request changes and approve a specific version for export. Example uses include summarizing cybersecurity incident reports, comparing fintech operating metrics and preparing enterprise review decks. People remain responsible for verifying generated material.
 
-[Installation](docs/DEVELOPMENT_SETUP.md) · [Setup script](scripts/setup.ps1) · [Start](scripts/start.ps1) · [Configuration](.env.example) · [Models](models/install.json) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Contributing](CONTRIBUTING.md)
+**Open SaaS Innovation** — This project demonstrates how an organization can run a shared document workflow on its own hardware and review AI-generated claims before release. The current distribution runs locally. Hosted infrastructure, billing and blockchain are outside this release.
+
+[Installation](docs/DEVELOPMENT_SETUP.md) · [Setup script](scripts/setup.ps1) · [Start](scripts/start.ps1) · [Configuration](.env.example) · [Model setup](docs/DEVELOPMENT_SETUP.md#model-restoration-and-offline-use) · [Model manifest](models/install.json) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Contributing](CONTRIBUTING.md)
 
 ## Start on Windows 11
 
 Use a native x64 environment with Git, Python 3.12, Node.js and npm, Windows PowerShell and a running local Ollama server. Initial setup requires network access or a prepared cache. Opening a script on GitHub only displays the file. Run it locally in a cloned checkout.
 
 ```powershell
-git clone https://github.com/Balaji210907/DYNAMISM-Workspace.git
-cd DYNAMISM-Workspace
+git clone https://github.com/Balaji210907/DYNAMISM.git
+cd DYNAMISM
 powershell -NoProfile -File .\scripts\setup.ps1
 ```
 

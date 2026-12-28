@@ -31,6 +31,28 @@ def test_detection_finds_masked_pii_and_secrets() -> None:
     assert detection.has_blocking_detection(found)
 
 
+def test_pdf_timestamp_is_not_a_card_but_metadata_remains_scanned(file_builders) -> None:
+    from pypdf import PdfReader, PdfWriter
+
+    def findings(key, value):
+        writer = PdfWriter()
+        writer.append_pages_from_reader(PdfReader(io.BytesIO(file_builders.pdf())))
+        writer.add_metadata({"/Producer": "Skia/PDF m159", key: value})
+        stream = io.BytesIO()
+        writer.write(stream)
+        result = inspection._inspect_pdf(stream.getvalue())
+        assert result.status == "COMPLETE"
+        return [item.category for item in result.findings if item.location == "metadata"]
+
+    stamp = "D:20261227130733+00'00'"
+    assert "CREDIT_CARD" in findings("/Title", stamp)
+    for key in ("/CreationDate", "/ModDate"):
+        assert findings(key, stamp) == []
+        assert "CREDIT_CARD" in findings(key, stamp + " extra")
+        assert "CREDIT_CARD" in findings(key, "D:4111111111111111")
+        assert "EMAIL" in findings(key, stamp + " alice@example.com")
+
+
 def test_luhn_rejects_invalid_card_numbers() -> None:
     assert not any(item.category == "CREDIT_CARD" for item in detection.scan_text("Number 1234 5678 9012 3456"))
 

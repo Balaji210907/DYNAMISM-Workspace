@@ -16,6 +16,7 @@ import json
 import re
 import zipfile
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any
 
 from .detection import Detection, scan_text
@@ -147,6 +148,20 @@ def _inspect_text(fmt: str, data: bytes) -> InspectionResult:
     return result
 
 
+def _pdf_metadata_value(key: str, value: str) -> str:
+    # A compact PDF timestamp can pass the card checksum. Only normalize
+    # an entire valid date field. Scan malformed or extended values verbatim.
+    if key in {"CreationDate", "ModDate"} and re.fullmatch(
+        r"D:[0-9]{14}(?:Z|[+-](?:[01][0-9]|2[0-3])'[0-5][0-9]')?", value
+    ):
+        try:
+            stamp = datetime.strptime(value[2:16], "%Y%m%d%H%M%S")
+            return "D:" + stamp.isoformat() + value[16:]
+        except ValueError:
+            pass
+    return value
+
+
 def _inspect_pdf(data: bytes) -> InspectionResult:
     result = InspectionResult(format="pdf", status="COMPLETE")
     try:
@@ -173,7 +188,8 @@ def _inspect_pdf(data: bytes) -> InspectionResult:
         result.checks["content_read"] = "passed"
         result.checks["metadata_read"] = "passed"
         result.findings.extend(_scan(result.text, "body"))
-        result.findings.extend(_scan(" ".join(result.metadata.values()), "metadata"))
+        metadata = " ".join(_pdf_metadata_value(k, v) for k, v in result.metadata.items())
+        result.findings.extend(_scan(metadata, "metadata"))
         if not result.text.strip():
             result.status = "INCOMPLETE"
             result.notes.append("The PDF has no extractable text layer; a scan needs OCR.")
