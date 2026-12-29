@@ -962,9 +962,9 @@ class PdfRenderer(MarkdownRenderer):
                             draw_line(wrapped, size=9.0, font="mono", indent=12)
                 elif kind in {"list", "checklist", "steps"}:
                     for line in _text_of_block(block):
-                        prefix = "☐ " if kind == "checklist" else "• "
-                        if kind == "steps":
-                            prefix = ""
+                        # Base PDF fonts use Latin-1 here. Steps and checkboxes
+                        # already carry their number or checked state in line.
+                        prefix = "- " if kind == "list" else ""
                         for index, wrapped in enumerate(wrap(prefix + line, size=11.0, indent=12)):
                             draw_line(wrapped, indent=12 if index == 0 else 24)
                 else:

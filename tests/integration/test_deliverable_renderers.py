@@ -121,6 +121,22 @@ def test_pdf_pagination_and_text_extraction() -> None:
     assert "Evidence references" in "".join(page.extract_text() or "" for page in reader.pages)
 
 
+def test_pdf_list_markers_preserve_checkbox_state() -> None:
+    from pypdf import PdfReader
+
+    definition = _registry().get("writ.technical_report").definition
+    content = default_content(definition, EVIDENCE_ID)
+    content["sections"][0]["blocks"] = [
+        {"type": "list", "items": [{"text": "Regional totals"}]},
+        {"type": "checklist", "items": [{"text": "Reviewed", "checked": True}, {"text": "Pending"}]},
+    ]
+    data, result, _ = _render(definition, "pdf", content)
+    assert result.valid, result.details
+    text = PdfReader(io.BytesIO(data)).pages[0].extract_text()
+    assert "- Regional totals" in text and "[x] Reviewed" in text and "[ ] Pending" in text
+    assert "? " not in text
+
+
 def test_pptx_slide_structure_and_notes_are_excluded_by_default() -> None:
     registry = _registry()
     definition = registry.get("pres.management_review").definition

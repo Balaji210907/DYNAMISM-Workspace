@@ -652,3 +652,22 @@ def test_deliverable_retries_gateway_schema_rejection_within_budget(client):
         else:
             assert output["status"] == "FAILED"
             assert not output["artifacts"] and not output["content_version_id"]
+
+def test_technical_report_repair_is_constrained_and_still_requires_evidence(client):
+    fixture = seed_task(client)
+    eid = fixture["evidence_ids"][0]
+    key = "writ.technical_report"
+    bad = _content(key, eid)
+    block = bad["sections"][0]["blocks"][0]
+    block["kind"] = "direct_observation"
+    block["evidence_ids"] = []
+    router = DeliverableRouter(_registry(), {key: [bad, bad]}, evidence_id=eid)
+    with patched_router(router):
+        result = submit_transformation(client, fixture, deliverable_ids=[key], formats={key: ["pdf"]})
+        final = wait_for(client, result.json()["id"])
+    assert len(router.calls) == 2
+    schema = router.calls[1]["response_format"]["schema"]
+    assert len(json.dumps(schema, separators=(",", ":"))) <= 2000
+    props = schema["properties"]["sections"]["items"]["properties"]["blocks"]["items"]["properties"]
+    assert set(props["evidence_ids"]["items"]["enum"]) == {"E1", "E2"}
+    assert final["status"] == "FAILED" and not final["outputs"][0]["artifacts"]
