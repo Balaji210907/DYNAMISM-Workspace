@@ -4,7 +4,7 @@ DYNAMISM turns local documents, text, URLs, images and recordings into evidence-
 
 **Open SaaS Innovation** — This project demonstrates how an organization can run a shared document workflow on its own hardware and review AI-generated claims before release. The current distribution runs locally. Hosted infrastructure, billing and blockchain are outside this release.
 
-[Installation](docs/DEVELOPMENT_SETUP.md) · [Setup script](scripts/setup.ps1) · [Start](scripts/start.ps1) · [Configuration](.env.example) · [Model setup](docs/DEVELOPMENT_SETUP.md#model-restoration-and-offline-use) · [Model manifest](models/install.json) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Contributing](CONTRIBUTING.md)
+[Installation](docs/DEVELOPMENT_SETUP.md) · [Setup script](scripts/setup.ps1) · [Start](scripts/start.ps1) · [Configuration](.env.example) · [Model setup](docs/DEVELOPMENT_SETUP.md#model-restoration-and-offline-use) · [Model manifest](models/install.json) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Contributing](CONTRIBUTING.md) · [Branch sync](docs/BRANCH_COLLABORATION.md)
 
 ## Start on Windows 11
 
@@ -61,7 +61,9 @@ Run commands from the checkout root. Setup starts the application, so use start 
 | Run checks with services stopped | `powershell -NoProfile -File .\scripts\test.ps1` |
 | Apply pending migrations after backup | `powershell -NoProfile -File .\scripts\migrate.ps1` |
 
-For an update, stop the checkout, back up the configured data root, review changes, run `git pull --ff-only` on main and rerun setup. Keep the prior Git revision with its matching backup. Setup checks existing weights and restores missing entries. See [troubleshooting](docs/TROUBLESHOOTING.md) before replacing any damaged file.
+For team development, see [branch collaboration](docs/BRANCH_COLLABORATION.md). Run `.\scripts\update.ps1 -Check` or `bash scripts/update.sh --check` for a safe preview. Opt in to a local watcher with `-Watch -AutoIntegrate` or `--watch --auto-integrate`. Pause it before intensive edits or maintenance.
+
+For a managed release update, stop the checkout, back up the configured data root, review changes, run `git pull --ff-only` on main and rerun setup. Keep the prior Git revision with its matching backup. Setup checks existing weights and restores missing entries. See [troubleshooting](docs/TROUBLESHOOTING.md) before replacing any damaged file.
 
 ## Development and limitations
 
