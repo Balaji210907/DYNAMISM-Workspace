@@ -142,7 +142,7 @@ def _steps_content(count: int = 8) -> dict:
     ]
     return {
         "definition_id": "vis.one_page_infographic",
-        "title": "8 Steps Infographic Workflow",
+        "title": f"{len(sample_steps[:count])} Steps Infographic Workflow",
         "subtitle": "End-to-end delivery blueprint for verifiable outputs",
         "sections": [
             {

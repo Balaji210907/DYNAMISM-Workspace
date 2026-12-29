@@ -71,3 +71,15 @@ def test_scan_recovery_does_not_mix_pages():
     ]
     ctx = SimpleNamespace(state={"evidence": evidence}, instruction="Report\nLanguage: en (English)")
     assert not _scan_excerpts(ctx)
+
+
+
+def test_briefing_selection_cannot_turn_findings_into_advice():
+    selection = {"summary": "E1", "findings": ["E2"], "analysis": [], "recommendations": ["E2"], "next_steps": ["E3"]}
+    lines = {"E1": "Orders were delayed.", "E2": "The cause is unknown.", "E3": "Review orders on Friday."}
+    content = _selected_report(selection, lines, "pres.technical_briefing")
+    assert [s["id"] for s in content["sections"]] == ["context", "findings", "next_steps"]
+    assert content["sections"][-1]["blocks"][0]["text"] == lines["E3"]
+    selection["analysis"] = ["E4"]
+    with pytest.raises(ManifestError):
+        _selected_report(selection, lines, "pres.technical_briefing")

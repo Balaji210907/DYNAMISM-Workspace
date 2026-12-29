@@ -366,26 +366,27 @@ def _clip_text(val: str, limit: int = 240) -> str:
     return clean[: limit - 1].rstrip() + "…"
 
 
-def _section_text_items(sec: SummarySectionData, max_bullets: int = 6) -> str:
+def _section_text_items(sec: SummarySectionData) -> str:
+    """Only decorative callouts may abbreviate. Render the complete section body."""
     parts: list[str] = []
-    for p in sec.paragraphs[:3]:
+    for p in sec.paragraphs:
         parts.append(f'<p class="body-p">{_esc(p)}</p>')
     if sec.bullets:
         parts.append('<ul class="bullet-list">')
-        for b in sec.bullets[:max_bullets]:
+        for b in sec.bullets:
             parts.append(f"<li>{_esc(b)}</li>")
         parts.append("</ul>")
     if sec.metrics:
         parts.append('<div class="kv-grid">')
-        for k, v in sec.metrics[:6]:
+        for k, v in sec.metrics:
             parts.append(f'<div class="kv-item"><span class="kv-k">{_esc(k)}</span><span class="kv-v">{_esc(v)}</span></div>')
         parts.append("</div>")
-    for cols, rows in sec.tables[:1]:
+    for cols, rows in sec.tables:
         parts.append('<table class="data-tbl"><thead><tr>')
         for c in cols:
             parts.append(f"<th>{_esc(c)}</th>")
         parts.append("</tr></thead><tbody>")
-        for r in rows[:8]:
+        for r in rows:
             parts.append("<tr>" + "".join(f"<td>{_esc(c)}</td>" for c in r[: len(cols)]) + "</tr>")
         parts.append("</tbody></table>")
     return "".join(parts) or '<p class="body-p muted">—</p>'

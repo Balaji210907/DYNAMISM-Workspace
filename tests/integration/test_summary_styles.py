@@ -388,3 +388,20 @@ def test_browser_free_pdf_uses_only_local_fonts_and_refuses_lossy_text(monkeypat
     assert "evd_SUM01" in PdfReader(io.BytesIO(pdf)).pages[0].extract_text()
     with pytest.raises(ValueError, match="Browser-free PDF"):
         renderer.render(_sample_summary_content("hi"))
+
+
+
+def test_summary_body_exports_every_cited_finding():
+    content = _sample_summary_content("en")
+    facts = [f"Source statement {index} retained" for index in range(1, 7)]
+    content["sections"][1]["blocks"] = [
+        {"type": "paragraph", "kind": "direct_observation", "text": text, "evidence_ids": ["evd_SUM01"]}
+        for text in facts
+    ]
+    for layout in SUMMARY_LAYOUTS:
+        opts = {"definition_id": "writ.research_summary", "summary_layout": layout}
+        text = HtmlRenderer().render(content, options=opts).decode()
+        assert all(fact in text for fact in facts), layout
+    data = PdfRenderer().render(content, options={"definition_id": "writ.research_summary", "summary_layout": "modern_accent"})
+    text = " ".join(" ".join(page.extract_text().split()) for page in PdfReader(io.BytesIO(data)).pages)
+    assert all(fact in text for fact in facts)

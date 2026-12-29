@@ -6,7 +6,7 @@ This document separates application results from release criteria. A model may r
 
 Windows 11 Home build 26300, 25,459,679,232 bytes of physical memory, NVIDIA RTX 5060 Laptop GPU (8,151 MiB reported), Python 3.12.10, Node 24.20.0 and npm 11.19.0. The CPU Torch install in a new local clone occupied 12.22 GB after building and running a synthetic workflow. That includes 8.61 GB of non-Ollama models, 1.48 GB of API packages, 1.10 GB of Paddle packages, 478 MB of frontend dependencies, 289 MB of Next build data and 221 MB of media tools. Add 2.77 GB for the two Ollama manifests and layers. The original CUDA Python environment measured 5.31 GB. Allow additional working space for compressed downloads, build caches, SQLite and outputs. The measurements are decimal and are not a minimum specification.
 
-## What was exercised
+## Original packaging checks
 
 | Area | Original archive | Local packaged clone |
 |---|---|---|
@@ -24,11 +24,21 @@ Windows 11 Home build 26300, 25,459,679,232 bytes of physical memory, NVIDIA RTX
 
 Live approval requests above simulate reviewer actions on synthetic data. They do not represent a person's approval of the generated content. Render checks do not substitute for visual review on the target machine. This machine also ran other workloads during timing tests. A CPU vision run was interrupted under memory pressure. No independent Windows host was available.
 
-## Regression findings
+## Original regression findings
 
 A PDF renderer writes compact creation and modification dates. Some timestamps passed the card checksum. Inspection now recognizes complete, valid PDF dates only in those two fields and preserves the date prefix so adjacent metadata cannot form a phone number. Other fields and malformed dates remain subject to the original checks. Existing blocked versions stay blocked.
 
 Two setup runs kept the same configuration and four downloaded files matched byte for byte. Editing one brief required new approval. Regeneration preserved the sibling summary and version identifier. These checks used an isolated clone on the reference machine with verified imports. A complete cold download and a physically disconnected host remain separate checks.
+
+## Local follow-up on 29 December 2026
+
+The original results above are historical. The subsequent Windows run passed 638 backend tests without a skip, reached 83% coverage and passed all 47 web tests, the typecheck and production build. New tests and targeted follow-ups brought the combined set to 671 distinct passing backend cases. The initial full run and subsequent targeted reports together cover the final test inventory.
+
+- A previously unsearchable scan returned a page-specific hybrid match with a reranker score of 0.9915. The same test exercised OCR, chat, embeddings, local speech synthesis and transcription, application restart, and approval-gated downloads.
+- A short single-page English scan can recover from an invalid technical report, brief, research summary or briefing by having the local model select permitted line references. The application quotes the selected lines verbatim and records EXTRACTIVE_SCAN_RECOVERY. Reviewers must check OCR and gaps against the original. This path excludes mixed-page evidence and sources with injection warnings.
+- The report, executive brief, research summary and corrected briefing retained all six test facts with six supported claims apiece. The briefing displayed explicit gaps in three sections. The mind map remained partially supported. Confirm interpretations manually before publishing.
+- The designed summary renderer now waits for a complete PDF and includes the complete section body. Six PDF variants and eight infographic examples were inspected. Local browser processes can generate their own HTTPS traffic. The [browser-free PDF option](DEVELOPMENT_SETUP.md#browser-free-pdf-export) retained all six facts in the summary. Connection sampling in the browser-free run observed only loopback. The host network adapter remained enabled.
+- The [branch collaboration workflow](BRANCH_COLLABORATION.md) passed 18 cases in disposable Git repositories on PowerShell and Git Bash. Native Linux and macOS runs and an independent Windows machine remain outside the scope of the laptop checks.
 
 ## Repeat on an independent Windows machine
 
