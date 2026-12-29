@@ -17,6 +17,7 @@ import csv
 import html
 import io
 import json
+import os
 import re
 import textwrap
 import xml.etree.ElementTree as ET
@@ -847,8 +848,15 @@ _PDF_CONTENT_WIDTH = _PDF_WIDTH - 2 * _PDF_MARGIN
 _PDF_FONTS = {"regular": "F1", "bold": "F2", "mono": "F3"}
 
 
+def _local_pdf_only() -> bool:
+    return os.environ.get("DYNAMISM_LOCAL_PDF_ONLY", "").strip().lower() in {"1", "yes", "true", "on"}
+
+
 def _pdf_escape(text: str) -> str:
-    safe = text.encode("latin-1", errors="replace").decode("latin-1")
+    try:
+        safe = text.encode("latin-1", errors="strict" if _local_pdf_only() else "replace").decode("latin-1")
+    except UnicodeEncodeError as exc:
+        raise ValueError("Browser-free PDF cannot represent this text. Choose DOCX or HTML if available.") from exc
     safe = "".join(ch if ch >= " " else " " for ch in safe)
     return safe.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
 
@@ -869,7 +877,9 @@ class PdfRenderer(MarkdownRenderer):
         )
 
         def_id = (options or {}).get("definition_id") or content.get("definition_id")
-        if is_summary_deliverable(def_id, options) or is_email_letter(def_id, options) or content_has_non_latin(content):
+        if not _local_pdf_only() and (
+            is_summary_deliverable(def_id, options) or is_email_letter(def_id, options) or content_has_non_latin(content)
+        ):
             html_doc = render_summary_html(content, options=options)
             pdf_bytes = render_html_to_pdf_bytes(html_doc)
             if pdf_bytes:

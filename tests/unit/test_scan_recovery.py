@@ -51,3 +51,23 @@ def test_scan_selection_rejects_missing_unknown_and_unusable_references(findings
 def test_diagram_node_ids_are_not_citations():
     diagram = {"type": "diagram", "kind": "source_derived_claim", "evidence_ids": ["n1"]}
     assert _needs_citation_repair(diagram, {"evd_1"}, {})
+
+
+
+@pytest.mark.parametrize("definition", ["writ.executive_brief", "writ.research_summary"])
+def test_summary_recovery_keeps_original_contract(definition):
+    lines = {"E1": "No approval was granted.", "E2": "Delivery is conditional."}
+    content = _selected_report({"summary": "E2", "findings": ["E1"]}, lines, definition)
+    assert content["definition_id"] == definition
+    assert [section["id"] for section in content["sections"]] == ["summary", "key_points"]
+    assert content["sections"][1]["blocks"][0]["text"] == lines["E1"]
+    assert content["sections"][1]["blocks"][0]["evidence_ids"] == ["E1"]
+
+
+def test_scan_recovery_does_not_mix_pages():
+    evidence = [
+        {"evidence_kind": "OCR_TEXT", "text": f"Page {page}", "location": {"page_number": page}}
+        for page in [1, 2]
+    ]
+    ctx = SimpleNamespace(state={"evidence": evidence}, instruction="Report\nLanguage: en (English)")
+    assert not _scan_excerpts(ctx)

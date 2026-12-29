@@ -24,6 +24,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -849,16 +850,35 @@ def render_html_to_pdf_bytes(html_text: str) -> bytes | None:
             browser,
             "--headless=new",
             "--disable-gpu",
-            "--no-sandbox",
+            # Templates embed their assets. Never fetch fonts, models or remote
+            # content for a local PDF, including browser background services.
+            "--no-first-run",
+            "--no-default-browser-check",
+            "--disable-background-networking",
+            "--disable-component-update",
+            "--disable-sync",
+            "--disable-quic",
+            "--proxy-server=http://127.0.0.1:9",
+            "--host-resolver-rules=MAP * ~NOTFOUND",
             "--disable-extensions",
             "--no-pdf-header-footer",
             f"--user-data-dir={user_data_dir}",
             f"--print-to-pdf={pdf_path}",
             html_path.as_uri(),
         ]
-        subprocess.run(cmd, capture_output=True, text=True, timeout=30, check=False)
-        if pdf_path.is_file() and pdf_path.stat().st_size > 200:
-            return pdf_path.read_bytes()
+        result = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30, check=False)
+        # Edge can hand printing to a child and exit before that child flushes
+        # the PDF. Never accept a partial file or clean up the profile early.
+        if result.returncode == 0:
+            deadline = time.monotonic() + 8
+            while time.monotonic() < deadline:
+                try:
+                    data = pdf_path.read_bytes()
+                except (FileNotFoundError, PermissionError):
+                    data = b""
+                if data.startswith(b"%PDF-") and data.rstrip().endswith(b"%%EOF"):
+                    return data
+                time.sleep(0.1)
     except Exception:
         return None
     finally:

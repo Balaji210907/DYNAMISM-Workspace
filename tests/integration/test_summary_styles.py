@@ -348,3 +348,43 @@ def test_email_letter_and_instagram_post_templates_render_cleanly() -> None:
     svg_bytes = SvgRenderer().render(ig_content, options={**ig_opts, "format": "svg"})
     assert SvgRenderer().validate(svg_bytes, ig_content).valid
     assert "#9343CF" in svg_bytes.decode("utf-8")
+
+
+def test_local_pdf_waits_for_complete_print_after_browser_handoff(monkeypatch):
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    from dynamism.services.deliverables import summaries
+
+    pending = []
+    complete = b"%PDF-1.7\n" + b"x" * 250 + b"\n%%EOF\n"
+
+    def launcher(command, **kwargs):
+        assert "--disable-background-networking" in command
+        assert "--host-resolver-rules=MAP * ~NOTFOUND" in command
+        pdf = Path(next(v.split("=", 1)[1] for v in command if v.startswith("--print-to-pdf=")))
+        pdf.write_bytes(complete[:-7])
+        pending.append(pdf)
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(summaries, "_find_chromium_binary", lambda: "test-browser")
+    monkeypatch.setattr(summaries.subprocess, "run", launcher)
+    monkeypatch.setattr(summaries.time, "sleep", lambda seconds: pending.pop().write_bytes(complete))
+    assert summaries.render_html_to_pdf_bytes("<p>Local</p>") == complete
+    assert not pending
+
+
+def test_browser_free_pdf_uses_only_local_fonts_and_refuses_lossy_text(monkeypatch):
+    import pytest
+
+    from dynamism.services.deliverables import summaries
+
+    monkeypatch.setenv("DYNAMISM_LOCAL_PDF_ONLY", "1")
+    monkeypatch.setattr(summaries, "render_html_to_pdf_bytes", lambda *args: pytest.fail("Browser called"))
+    renderer = PdfRenderer()
+    sample = _sample_summary_content("en")
+    pdf = renderer.render(sample, options={"definition_id": "writ.executive_brief"})
+    assert renderer.validate(pdf, sample).valid
+    assert "evd_SUM01" in PdfReader(io.BytesIO(pdf)).pages[0].extract_text()
+    with pytest.raises(ValueError, match="Browser-free PDF"):
+        renderer.render(_sample_summary_content("hi"))
