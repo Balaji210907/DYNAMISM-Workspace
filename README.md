@@ -2,19 +2,49 @@
 
 DYNAMISM turns local documents, text, URLs, images and recordings into evidence-linked deliverables. A reviewer can examine the claims behind a report, request changes and approve a specific version for export. Example uses include summarizing cybersecurity incident reports, comparing fintech operating metrics and preparing enterprise review decks. People remain responsible for verifying generated material.
 
-**Open SaaS Innovation** — This project demonstrates how an organization can run a shared document workflow on its own hardware and review AI-generated claims before release. The current distribution runs locally. Hosted infrastructure, billing and blockchain are outside this release.
+Teams often have to recheck claims across scans, recordings and draft reports before sharing them. DYNAMISM keeps the sources, extracted evidence, model output, review decisions and export history in one local workspace.
 
-[Installation](docs/DEVELOPMENT_SETUP.md) · [Setup script](scripts/setup.ps1) · [Start](scripts/start.ps1) · [Configuration](.env.example) · [Model setup](docs/DEVELOPMENT_SETUP.md#model-restoration-and-offline-use) · [Model manifest](models/install.json) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Contributing](CONTRIBUTING.md) · [Branch sync](docs/BRANCH_COLLABORATION.md)
+[Installation and prerequisites](docs/DEVELOPMENT_SETUP.md) · [Model manifest](models/install.json) · [Configuration](.env.example) · [Troubleshooting](docs/TROUBLESHOOTING.md) · [Validation](docs/VALIDATION.md) · [Branch sync](docs/BRANCH_COLLABORATION.md)
 
-## Start on Windows 11
+## Choose a platform
 
-Use a native x64 environment with Git, Python 3.12, Node.js and npm, Windows PowerShell and a running local Ollama server. Initial setup requires network access or a prepared cache. Opening a script on GitHub only displays the file. Run it locally in a cloned checkout.
+| Target | Readiness | Installer |
+|---|---|---|
+| Windows 11 x64 | Native reference platform with local inference | [PowerShell](scripts/setup.ps1) |
+| Ubuntu LTS x64 | 22.04, 24.04 and 26.04 targets. Native model acceptance pending | [Bash](scripts/setup.sh) |
+| macOS 15+ Apple Silicon | ARM64 packages identified. Native model acceptance pending | [Bash](scripts/setup.sh) |
+| macOS Intel | Full stack blocked by missing pinned wheels for Torch, PaddlePaddle, ONNX Runtime and cryptography | Web and portable tooling checks only |
 
-```powershell
+Use 64-bit Python 3.12 with pip and venv, Node.js 24 LTS with npm, and [Ollama](https://ollama.com/download). Install Git for cloning and branch sync. Start Ollama on loopback and check that `ollama list` works. If necessary run `ollama serve` in another terminal. For an archive download, unpack the repository into a writable folder and open a terminal there. Script links display source code. Run the commands locally.
+
+### Get the code
+
+```sh
 git clone https://github.com/Balaji210907/DYNAMISM-Workspace.git
 cd DYNAMISM-Workspace
-powershell -NoProfile -File .\scripts\setup.ps1
 ```
+
+### Windows 11
+
+[Setup](scripts/setup.ps1) · [Start](scripts/start.ps1) · [Doctor](scripts/doctor.ps1) · [Stop](scripts/stop.ps1)
+
+Install the [Windows prerequisites](docs/DEVELOPMENT_SETUP.md). Setup also starts the app. The separate start command can check a running installation or launch it on a later day.
+
+```powershell
+powershell -NoProfile -File .\scripts\setup.ps1
+powershell -NoProfile -File .\scripts\start.ps1
+```
+
+### Ubuntu and macOS
+
+Read the [native package checklist](docs/DEVELOPMENT_SETUP.md#ubuntu-and-macos) first. Ubuntu needs the OpenGL, OpenMP and GLib runtime libraries. Both platforms need FFmpeg with ffprobe. On Apple Silicon use a native ARM64 terminal and interpreter.
+
+```bash
+bash scripts/setup.sh
+bash scripts/start.sh
+```
+
+Run `bash scripts/setup.sh --preflight` or `powershell -NoProfile -File .\scripts\setup.ps1 -Preflight` before provisioning. Setup verifies installed files, reuses matching weights and restores missing ones from their listed sources. The first run requires internet access unless dependencies and weights have been prepared locally.
 
 Wait for the inference and access checks. Open [the local app](http://127.0.0.1:3000/login) or the URL printed for your configuration. The first installation generates separate passwords in the private root `.env` for `admin`, `author` and `reviewer`. Keep that file local. The initial passwords only seed new accounts. Existing accounts keep their current passwords.
 
@@ -40,7 +70,7 @@ flowchart TD
 
 Retrieval combines lexical matching with available embeddings and reranking. The Canonical Evidence State records observations and claims with links to their sources. Validation checks structure, evidence references and numbers. Faithfulness evaluation and review flags help identify unsupported claims. These checks cannot guarantee that a generated statement is true.
 
-The archive contains 171 catalogue definitions. Its registry marks 163 selectable and eight defined only. Registry labels describe capabilities, not individual quality certifications. Formats include PDF, DOCX, PPTX, spreadsheets, graphics, audio and video. Format conversion can run without text generation. There is no blockchain dependency. The [router configuration](models/registry.yaml), [catalogue](catalog/outputs), [tests](tests) and [migration results](docs/VALIDATION.md) describe the current scope. Earlier phase reports in this tree are historical records.
+The repository contains 171 catalogue definitions. Its registry marks 163 selectable and eight defined only. Registry labels describe capabilities, not individual quality certifications. Formats include PDF, DOCX, PPTX, spreadsheets, graphics, audio and video. Format conversion can run without text generation. There is no blockchain dependency. The [router configuration](models/registry.yaml), [catalogue](catalog/outputs), [tests](tests) and [migration results](docs/VALIDATION.md) describe the current scope. Earlier phase reports in this tree are historical records.
 
 ## Hardware and storage
 
@@ -52,14 +82,18 @@ The full model set occupies about 11.38 GB, including 2.77 GB in Ollama. Environ
 
 Run commands from the checkout root. Setup starts the application, so use start on subsequent sessions.
 
-| Task | Windows PowerShell |
-|---|---|
-| Start | `powershell -NoProfile -File .\scripts\start.ps1` |
-| Inspect managed services | `powershell -NoProfile -File .\scripts\status.ps1` |
-| Check dependencies, hashes and SQLite | `powershell -NoProfile -File .\scripts\doctor.ps1` |
-| Stop after active jobs finish | `powershell -NoProfile -File .\scripts\stop.ps1` |
-| Run checks with services stopped | `powershell -NoProfile -File .\scripts\test.ps1` |
-| Apply pending migrations after backup | `powershell -NoProfile -File .\scripts\migrate.ps1` |
+| Operation | Windows PowerShell | Ubuntu and macOS Bash |
+|---|---|---|
+| [Start](scripts/start.sh) | `.\scripts\start.ps1` | `bash scripts/start.sh` |
+| Inspect | `.\scripts\status.ps1` | `bash scripts/status.sh` |
+| [Check dependencies, hashes and SQLite](scripts/doctor.sh) | `.\scripts\doctor.ps1` | `bash scripts/doctor.sh` |
+| [Stop after jobs finish](scripts/stop.sh) | `.\scripts\stop.ps1` | `bash scripts/stop.sh` |
+| Run checks after stopping | `.\scripts\test.ps1` | `bash scripts/test.sh` |
+| Apply migrations after backup | `.\scripts\migrate.ps1` | `bash scripts/migrate.sh` |
+
+Default ports are 3000 for Next.js, 8000 for the API, 8100 for the model gateway and 11434 for Ollama. Keep each bound to 127.0.0.1. Do not share .env, data, uploads, logs or credentials. The generated credentials seed new databases only. Review changes before reusing data with a new revision.
+
+For [browser-free PDF export](docs/DEVELOPMENT_SETUP.md#browser-free-pdf-export) use `DYNAMISM_LOCAL_PDF_ONLY=1`. It has a simpler Latin-1 layout. Designed and Indic PDFs use local Chromium or Edge, which may initiate background connections. Local inference uses installed weights. URL ingestion, upgrades and Git fetch need network access. The Git watcher has a separate offline option.
 
 For team development, see [branch collaboration](docs/BRANCH_COLLABORATION.md). Run `.\scripts\update.ps1 -Check` or `bash scripts/update.sh --check` for a safe preview. Opt in to a local watcher with `-Watch -AutoIntegrate` or `--watch --auto-integrate`. Pause it before intensive edits or maintenance.
 
@@ -67,6 +101,6 @@ For a managed release update, stop the checkout, back up the configured data roo
 
 ## Development and limitations
 
-Use your assigned `contrib/` branch and submit a pull request with tests and review evidence. [The team guide](CONTRIBUTING.md) lists all four assignments. [Windows checks](.github/workflows/verify.yml) exercise a subset without model downloads. Run the local acceptance procedure for model and export changes.
+Use your assigned `contrib/` branch and submit a pull request with tests and review evidence. [The team guide](CONTRIBUTING.md) lists all four assignments. [Platform checks](.github/workflows/verify.yml) exercise a subset without model downloads. Run the local acceptance procedure for model and export changes.
 
 Keep this deployment on loopback. URL ingestion needs network access. Offline operation requires installed packages, models and local services. OCR, vision estimates, translations, audio timing and generated layouts need human inspection. A successful API response alone does not establish output quality. See [validation](docs/VALIDATION.md) for recorded results, open issues and independent-machine testing.

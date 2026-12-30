@@ -49,10 +49,11 @@ The development launcher starts API, worker and Next dev on default ports. For r
 bash scripts/setup.sh
 bash scripts/update.sh --watch --auto-integrate
 bash scripts/update.sh --status
+bash scripts/stop.sh
 bash scripts/dev.sh
 ```
 
-The legacy Bash setup installs the base development dependencies. Verify the database URL and model paths before setup. Linux and macOS use `.venv/bin/python`, Git Bash on Windows can use `.venv/Scripts/python.exe`. For local inference use a separate terminal with `PYTHONPATH=apps/api .venv/bin/python -m services.model_gateway.app` and the required local weights. The complete packaged stack is tested on Windows.
+Setup starts the managed stack. Before switching to the development launcher run `bash scripts/stop.sh`. To use real local inference during development start the gateway in a separate terminal with `PYTHONPATH=apps/api .venv/bin/python -m services.model_gateway.app`. On Git Bash use `.venv/Scripts/python.exe`. See the [native setup guide](DEVELOPMENT_SETUP.md) for the current platform limits.
 
 ## Commands
 

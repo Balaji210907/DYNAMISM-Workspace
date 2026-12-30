@@ -65,7 +65,11 @@ def ram():
         return info.numbers[0], info.numbers[1]
     if sys.platform == "darwin":
         total = int(output("sysctl", "-n", "hw.memsize"))
-        return total, None
+        stats = output("vm_stat").splitlines()
+        page = int(stats[0].split("page size of ")[-1].split()[0])
+        available = sum(int(line.split(":")[1].strip().rstrip(".")) for line in stats
+                        if line.startswith(("Pages free:", "Pages inactive:", "Pages speculative:")))
+        return total, page * available
     mem = dict(line.split(":", 1) for line in Path("/proc/meminfo").read_text().splitlines())
     return tuple(int(mem[k].split()[0]) * 1024 for k in ("MemTotal", "MemAvailable"))
 
@@ -113,11 +117,21 @@ def preflight(*, ci=False, ports=False):
     for exe in ("node", NPM, *(() if ci else ("ollama",))):
         if not shutil.which(exe):
             raise RuntimeError(f"Missing {exe}. Install it on PATH following docs/DEVELOPMENT_SETUP.md.")
+    if shutil.which("nvidia-smi"):
+        try:
+            print("NVIDIA", output("nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader"))
+        except (OSError, subprocess.SubprocessError):
+            print("NVIDIA driver query failed. Use CPU mode or check the installed driver.")
     if not shutil.which("git"):
         print("Git unavailable. Archive installation only, branch sync requires Git.")
     node = output("node", "--version")
     if int(node[1:].split(".")[0]) < 20:
         raise RuntimeError(f"Node {node} detected. Install Node 24 LTS including npm.")
+    try:
+        output(sys.executable, "-m", "pip", "--version")
+        output(sys.executable, "-c", "import ensurepip, venv")
+    except subprocess.CalledProcessError as exc:
+        raise RuntimeError("Install Python 3.12 pip and venv (Ubuntu python3-pip and python3.12-venv).") from exc
     print(f"Node {node}, npm {output(NPM, '--version')}, {output(sys.executable, '-m', 'pip', '--version')}")
     with tempfile.TemporaryDirectory(dir=ROOT) as scratch:
         Path(scratch, "write-test").touch()

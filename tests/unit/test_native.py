@@ -1,0 +1,57 @@
+"""Portable bootstrap checks run without importing model runtimes."""
+
+import os
+import socket
+
+import pytest
+from scripts import native
+
+
+@pytest.mark.parametrize(("system", "arch", "release", "expected"), [
+    ("Windows", "AMD64", "11", "windows-x64"),
+    ("Linux", "x86_64", "6.8", "linux-x64"),
+    ("Darwin", "arm64", "15.0", "macos-arm64"),
+])
+def test_native_targets(system, arch, release, expected):
+    assert native.target(system, arch, release) == expected
+
+
+def test_missing_wheels_are_reported():
+    with pytest.raises(RuntimeError, match="paddlepaddle"):
+        native.target("Darwin", "x86_64", "15")
+    with pytest.raises(RuntimeError, match="macOS 15"):
+        native.target("Darwin", "arm64", "14")
+
+
+def test_configured_ports_and_no_env_overwrite(tmp_path, monkeypatch):
+    monkeypatch.setattr(native, "ROOT", tmp_path)
+    dot = tmp_path / ".env"
+    dot.write_text("DYNAMISM_API_PORT=8234\nDYNAMISM_GATEWAY_PORT=8345\nDYNAMISM_WEB_ORIGIN=http://127.0.0.1:3321\n")
+    original = dot.read_bytes()
+    for key in ("DYNAMISM_API_PORT", "DYNAMISM_GATEWAY_PORT", "DYNAMISM_WEB_ORIGIN"):
+        monkeypatch.delenv(key, raising=False)
+    assert native.requested_ports() == [8234, 8345, 3321]
+    monkeypatch.setenv("DYNAMISM_API_PORT", "8345")
+    with pytest.raises(RuntimeError, match="distinct"):
+        native.requested_ports()
+    assert dot.read_bytes() == original
+
+
+def test_port_conflict_preserves_listener(monkeypatch):
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        listener.listen()
+        port = listener.getsockname()[1]
+        monkeypatch.setattr(native, "requested_ports", lambda: [port])
+        with pytest.raises(RuntimeError, match="occupied"):
+            native.check_ports()
+        assert listener.getsockname()[1] == port
+    native.check_ports()
+
+
+def test_paths_are_checkout_relative(tmp_path, monkeypatch):
+    base = tmp_path / "Native Δ Test"
+    monkeypatch.setattr(native, "ROOT", base)
+    path = native.interpreter(".venv-paddle")
+    assert path.is_relative_to(base)
+    assert path.name == ("python.exe" if os.name == "nt" else "python")
