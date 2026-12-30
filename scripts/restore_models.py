@@ -84,7 +84,7 @@ def prepare(install=False, deep=False, *, skip_models=False, skip_ollama=False):
         if model["runtime"] == "ollama":
             if ref not in available and install and not skip_ollama:
                 storage = Path(os.getenv("OLLAMA_MODELS", Path.home() / ".ollama/models"))
-                if shutil.disk_usage(storage.anchor or ".").free < model["installed_bytes"] * 2:
+                if shutil.disk_usage(storage if storage.exists() else Path.home()).free < model["installed_bytes"] * 2:
                     raise RuntimeError("Insufficient Ollama storage")
                 subprocess.run(["ollama", "pull", ref], check=True, env={**os.environ, "OLLAMA_HOST": OLLAMA})
                 available = tags()

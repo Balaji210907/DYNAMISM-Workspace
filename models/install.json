@@ -1,4 +1,13 @@
 {
+  "platforms": {
+    "python": "3.12",
+    "windows-x64": "reference host",
+    "ubuntu-x64": "wheel metadata checked, native inference pending",
+    "macos-arm64": "macOS 15+, wheel metadata checked, native inference pending",
+    "macos-x64": "full stack blocked by missing pinned native wheels",
+    "acceleration": "CPU default, NVIDIA CUDA 12.8 opt-in. Ollama selects its own native device.",
+    "scope": "Applies to all listed models together. Per-entry memory values are estimates."
+  },
   "integrity": "files map to [bytes, sha256]. Ollama revisions are manifest digests. Full setup includes all entries.",
   "models": [
     {
