@@ -44,7 +44,13 @@ def run(repo, *args, expected=0, wrapper=None):
     if wrapper == "ps":
         program = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", repo / "scripts/update.ps1"]
     elif wrapper == "bash":
-        binary = Path(shutil.which("git")).resolve().parents[1] / "bin/bash.exe" if os.name == "nt" else "bash"
+        binary = "bash"
+        if os.name == "nt":
+            # Git Bash and PowerShell expose different git.exe paths on the same installation.
+            home = Path(shutil.which("git")).resolve().parents[1]
+            if home.name.lower() in {"ucrt64", "mingw64", "mingw32", "usr"}:
+                home = home.parent
+            binary = home / "bin/bash.exe"
         program = [binary, (repo / "scripts/update.sh").as_posix()]
     else:
         program = [sys.executable, "-I", repo / "scripts/git_sync.py"]
