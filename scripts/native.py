@@ -37,9 +37,13 @@ def output(*args):
     return subprocess.check_output(args, text=True, timeout=30, stderr=subprocess.STDOUT).strip()
 
 
-def target(system, machine, release):
+def target(system, machine, release, *, ci=False):
     cpu = machine.lower()
-    if system == "Windows" and cpu in ("amd64", "x86_64") and int(release.split(".")[0]) >= 11:
+    major = release.split(".")[0]
+    # Python reports hosted Windows Server releases as e.g. "2025Server".
+    desktop = major.isdecimal() and 11 <= int(major) < 100
+    hosted = ci and release in ("2022Server", "2025Server")
+    if system == "Windows" and cpu in ("amd64", "x86_64") and (desktop or hosted):
         return "windows-x64"
     if system == "Linux" and cpu == "x86_64":
         return "linux-x64"
@@ -47,7 +51,7 @@ def target(system, machine, release):
         if cpu == "x86_64":
             raise RuntimeError("Intel macOS lacks pinned torch, paddlepaddle, onnxruntime and cryptography wheels. "
                                "Use native ARM64 Python on Apple Silicon (avoid Rosetta) or a supported x64 host.")
-        if cpu == "arm64" and int(release.split(".")[0]) >= 15:
+        if cpu == "arm64" and major.isdecimal() and int(major) >= 15:
             return "macos-arm64"
     raise RuntimeError(f"Detected {system} {release} {machine}. Use Windows 11 x64, Ubuntu LTS x64 or macOS 15+ ARM64.")
 
@@ -102,7 +106,7 @@ def preflight(*, ci=False, ports=False):
     system = platform.system()
     release = platform.mac_ver()[0] if system == "Darwin" else platform.release()
     print(f"{system} {release}, {platform.machine()}, Python {platform.python_version()} in {ROOT}", flush=True)
-    host = target(system, platform.machine(), release)
+    host = target(system, platform.machine(), release, ci=ci)
     if sys.version_info[:2] != (3, 12) or sys.maxsize <= 2**32:
         raise RuntimeError("Use 64-bit Python 3.12 with venv and pip. See docs/DEVELOPMENT_SETUP.md.")
     if host == "linux-x64":

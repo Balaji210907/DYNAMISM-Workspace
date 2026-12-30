@@ -69,3 +69,13 @@ def test_ocr_cache_path_keeps_same_directory(tmp_path):
     else:
         assert cache.samefile(path)
         assert os.name != "nt" or path.isascii()
+
+
+def test_server_versions_allowed_only_for_software_checks():
+    for release in ("2022Server", "2025Server"):
+        assert native.target("Windows", "AMD64", release, ci=True) == "windows-x64"
+        with pytest.raises(RuntimeError, match="Windows 11"):
+            native.target("Windows", "AMD64", release)
+    for release in ("10", "unknown", "2019Server"):
+        with pytest.raises(RuntimeError, match="Windows 11"):
+            native.target("Windows", "AMD64", release, ci=True)
