@@ -55,3 +55,17 @@ def test_paths_are_checkout_relative(tmp_path, monkeypatch):
     path = native.interpreter(".venv-paddle")
     assert path.is_relative_to(base)
     assert path.name == ("python.exe" if os.name == "nt" else "python")
+
+
+def test_ocr_cache_path_keeps_same_directory(tmp_path):
+    from scripts.paddle_ocr_worker import _cache_path
+
+    cache = tmp_path / "Native Δ Release"
+    cache.mkdir()
+    try:
+        path = _cache_path(cache)
+    except RuntimeError as exc:
+        assert os.name == "nt" and "ASCII checkout" in str(exc)
+    else:
+        assert cache.samefile(path)
+        assert os.name != "nt" or path.isascii()

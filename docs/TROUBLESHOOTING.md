@@ -19,3 +19,12 @@ Use `powershell -NoProfile -File .\scripts\doctor.ps1` from the checkout root af
 | Database busy or migration error | Stop the matching checkout, back up all data and check directory permissions, space and SQLite integrity. Do not reset an existing database. Test migrations on a backup first. |
 | Strict review blocks downloads | Inspect evidence, findings, actor privileges and the exact version approved. Address warnings and request review again. Do not bypass the release policy. |
 | Large tests are slow or skipped | Check installed model files and system speech voices, run tests with the app stopped and inspect the reported skip reasons. CI and unit fixtures do not measure local model quality. |
+
+### Windows OCR and Unicode folders
+
+If the gateway returns 502 during the synthetic OCR check, run the isolated worker
+with `./.venv-paddle/Scripts/python.exe scripts/paddle_ocr_worker.py --health`.
+The Windows native reader uses a verified short alias for Unicode model paths.
+If the volume has no usable alias, use an ASCII path for the checkout and model
+cache. Reuse verified weights with `DYNAMISM_MODEL_IMPORT`. Leave Windows
+filesystem settings unchanged.
