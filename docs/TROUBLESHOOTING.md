@@ -28,3 +28,7 @@ The Windows native reader uses a verified short alias for Unicode model paths.
 If the volume has no usable alias, use an ASCII path for the checkout and model
 cache. Reuse verified weights with `DYNAMISM_MODEL_IMPORT`. Leave Windows
 filesystem settings unchanged.
+
+### Kokoro v1_0 speech snapshots
+
+The upstream v1_0 archive changed its English speech model file and Chinese lexicon under the same filename. The installer checks the current archive digest and every extracted file. An already installed or imported previous set is accepted only when the paired files belong to the same verified snapshot. Do not mix files. If setup reports a mismatch, preserve the entire existing Kokoro directory separately and retry with an empty destination or a complete verified import.

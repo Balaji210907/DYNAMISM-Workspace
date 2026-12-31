@@ -79,3 +79,31 @@ def test_server_versions_allowed_only_for_software_checks():
     for release in ("10", "unknown", "2019Server"):
         with pytest.raises(RuntimeError, match="Windows 11"):
             native.target("Windows", "AMD64", release, ci=True)
+
+
+def test_restore_accepts_only_coherent_verified_speech_snapshots(tmp_path, monkeypatch):
+    from hashlib import sha256
+
+    from scripts import restore_models as assets
+
+    def specs(records):
+        return {name: [len(data), sha256(data).hexdigest()] for name, data in records.items()}
+
+    old = {"lexicon": b"first", "weights": b"one"}
+    new = {"lexicon": b"second", "weights": b"four"}
+    model = {"id": "test", "folder": "speech", "runtime": "local", "files": specs(new), "legacy_files": specs(old)}
+    target = tmp_path / "speech"
+    target.mkdir()
+    monkeypatch.setattr(assets, "MODELS", tmp_path)
+    monkeypatch.delenv("DYNAMISM_MODEL_IMPORT", raising=False)
+    for snapshot in (new, old):
+        for name, data in snapshot.items():
+            (target / name).write_bytes(data)
+        assets._restore_entries([model], False, True)
+    (target / "weights").write_bytes(b"bad")
+    with pytest.raises(ValueError, match="SHA-256 mismatch"):
+        assets._restore_entries([model], False, True)
+    (target / "weights").write_bytes(new["weights"])
+    with pytest.raises(ValueError, match="incorrect size"):
+        assets._restore_entries([model], False, True)
+    assert (target / "lexicon").read_bytes() == old["lexicon"]

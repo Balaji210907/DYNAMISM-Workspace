@@ -53,6 +53,8 @@ def download(model, names, scratch):
     archive = scratch / "source.bin"
     with urllib.request.urlopen(url, timeout=180) as r, archive.open("xb") as out:
         shutil.copyfileobj(r, out, 1024 * 1024)
+    if model.get("archive_sha256"):
+        verify(archive, (model["download_bytes"], model["archive_sha256"]))
     if url.endswith(".onnx"):
         archive.rename(scratch / names[0])
         return
@@ -64,6 +66,21 @@ def download(model, names, scratch):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 with tf.extractfile(info) as src, target.open("xb") as dest:
                     shutil.copyfileobj(src, dest)
+
+
+def _snapshot_files(model, folder, imported):
+    """Use an earlier snapshot only when all changed files match that same release."""
+    legacy = model.get("legacy_files")
+    if legacy:
+        for name, (size, _) in legacy.items():
+            path = folder / name
+            if not path.exists() and imported is not None:
+                path = imported / name
+            if not path.is_file() or path.stat().st_size != size:
+                break
+        else:
+            return {**model["files"], **legacy}
+    return model["files"]
 
 
 def prepare(install=False, deep=False, *, skip_models=False, skip_ollama=False):
@@ -99,8 +116,10 @@ def _restore_entries(entries, install, deep, *, skip_models=False, skip_ollama=F
                 )
             continue
         folder = MODELS / model["folder"]
+        imported = Path(cache) / model["folder"] if cache else None
+        files = _snapshot_files(model, folder, imported)
         missing = []
-        for name, spec in model["files"].items():
+        for name, spec in files.items():
             dest = folder / name
             if not dest.resolve().is_relative_to(MODELS.resolve()):
                 raise ValueError("Unexpected model path")
@@ -111,7 +130,7 @@ def _restore_entries(entries, install, deep, *, skip_models=False, skip_ollama=F
         if not missing:
             continue
         print(f"Restoring {ref} ({len(missing)} files)", flush=True)
-        need = sum(model["files"][name][0] for name in missing)
+        need = sum(files[name][0] for name in missing)
         if shutil.disk_usage(MODELS).free < 2 * need + 512 * 1024**2:
             raise RuntimeError(f"Insufficient free disk for {ref}")
         folder.mkdir(parents=True, exist_ok=True)
@@ -120,13 +139,13 @@ def _restore_entries(entries, install, deep, *, skip_models=False, skip_ollama=F
             if cache:
                 for name in missing:
                     src = Path(cache) / model["folder"] / name
-                    verify(src, model["files"][name])
+                    verify(src, files[name])
                     (scratch / name).parent.mkdir(parents=True, exist_ok=True)
                     shutil.copyfile(src, scratch / name)
             else:
                 download(model, missing, scratch)
             for name in missing:
-                verify(scratch / name, model["files"][name])
+                verify(scratch / name, files[name])
             for name in missing:
                 target = folder / name
                 target.parent.mkdir(parents=True, exist_ok=True)
