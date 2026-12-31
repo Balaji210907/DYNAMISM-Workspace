@@ -173,6 +173,25 @@ def records():
     return json.loads(STATE.read_text()) if STATE.exists() else {}
 
 
+def _posix_identity(proc, cmd, web, marker):
+    """Verify an isolated session even when the runtime rewrites its process title."""
+    import psutil
+
+    if os.getsid(proc.pid) != proc.pid:
+        return False
+    binary = shutil.which("node") if web else psutil.Process().exe()
+    if not binary or not os.path.samefile(proc.exe(), binary):
+        return False
+    actual = proc.cmdline()
+    # The macOS framework launcher can change argv[0]. Next sets process.title
+    # after startup, replacing the entire argument vector on Linux.
+    if actual and actual[1:] == cmd[1:]:
+        return True
+    if web and actual and actual[0].startswith("next-server"):
+        return True
+    return bool(marker and proc.environ().get("DYNAMISM_SERVICE_ID") == marker)
+
+
 def owned(row):
     import psutil
 
@@ -187,10 +206,14 @@ def owned(row):
     require(local or web, "Process record does not belong to this checkout")
     try:
         p = psutil.Process(row["pid"])
-        if p.create_time() == row["created"] and p.cmdline() == row["cmd"] and p.cwd() == row["cwd"]:
+        if p.create_time() != row["created"] or p.cwd() != row["cwd"]:
+            return None
+        if WIN:
+            return p if p.cmdline() == cmd else None
+        if _posix_identity(p, cmd, web, row.get("marker")):
             return p
-    except psutil.NoSuchProcess:
-        pass
+    except (psutil.NoSuchProcess, psutil.AccessDenied, OSError):
+        return None
     return None
 
 
@@ -215,10 +238,12 @@ def stop():
 def launch(name, args, cwd=ROOT):
     import psutil
 
+    marker = secrets.token_hex(16)
     with (RUN / f"{name}.log").open("ab") as stream:
         child = sp.Popen(
             args,
             cwd=cwd,
+            env={**os.environ, "DYNAMISM_SERVICE_ID": marker},
             stdin=sp.DEVNULL,
             stdout=stream,
             stderr=sp.STDOUT,
@@ -226,7 +251,7 @@ def launch(name, args, cwd=ROOT):
         )
     p = psutil.Process(child.pid)
     rows = records()
-    rows[name] = dict(pid=p.pid, created=p.create_time(), cmd=p.cmdline(), cwd=p.cwd())
+    rows[name] = dict(pid=p.pid, created=p.create_time(), cmd=list(map(str, args)), cwd=str(cwd), marker=marker)
     pending = STATE.with_suffix(".tmp")
     pending.write_text(json.dumps(rows))
     pending.replace(STATE)
@@ -432,8 +457,11 @@ def main(action):
         health(cfg, 100)
         if action == "setup":
             smoke(cfg)
-    except BaseException:
-        stop()
+    except BaseException as cause:
+        try:
+            stop()
+        except Exception as cleanup:
+            raise RuntimeError(f"Startup failed ({cause}). Cleanup also failed ({cleanup}).") from cause
         raise
 
 

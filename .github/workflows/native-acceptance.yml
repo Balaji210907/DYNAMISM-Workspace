@@ -52,6 +52,7 @@ jobs:
             fi
           fi
           bash scripts/setup.sh --dependencies-only
+          .venv/bin/python -m pytest -q tests/integration/test_native_startup.py -k managed_runtime_identity
       - name: Provision pinned assets once and test without external connections
         env:
           ACCEPTANCE_RUNNER: ${{ runner.environment }}

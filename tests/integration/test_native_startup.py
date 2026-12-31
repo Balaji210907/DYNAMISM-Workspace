@@ -44,3 +44,40 @@ def test_native_api_startup(tmp_path):
         if proc.poll() is None:
             proc.terminate()
         proc.wait(20)
+
+
+def test_managed_runtime_identity(tmp_path):
+    """Exercise the launcher in a separate interpreter without touching real service records."""
+    root = Path(__file__).resolve().parents[2]
+    script = r"""
+import sys, time
+from pathlib import Path
+sys.path.insert(0, str(Path.cwd() / "scripts"))
+import operate as manager
+
+scratch = Path(sys.argv[1])
+manager.RUN = scratch
+manager.STATE = scratch / "services.json"
+manager.WEB = scratch / "web"
+manager.ROOT = scratch
+manager.PY = Path(sys.executable)
+entry = manager.WEB / "node_modules/next/dist/bin/next"
+entry.parent.mkdir(parents=True)
+entry.write_text("process.title = 'next-server (test)'; setTimeout(() => {}, 60000)")
+(scratch / "dynamism").mkdir()
+(scratch / "dynamism/__init__.py").touch()
+(scratch / "dynamism/worker.py").write_text("import time; time.sleep(60)")
+import os
+os.environ["PYTHONPATH"] = str(scratch)
+try:
+    manager.launch("worker", [manager.PY, "-m", "dynamism.worker"], scratch)
+    manager.launch("web", ["node", "node_modules/next/dist/bin/next", "start"], manager.WEB)
+    time.sleep(1)
+    for name, row in manager.records().items():
+        assert manager.owned(row), name
+        assert manager.owned(dict(row, created=row["created"] + 1)) is None
+finally:
+    manager.stop()
+assert not manager.STATE.exists()
+"""
+    subprocess.run([sys.executable, "-c", script, str(tmp_path)], cwd=root, timeout=60, check=True)
