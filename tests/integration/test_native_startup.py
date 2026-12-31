@@ -72,10 +72,16 @@ os.environ["PYTHONPATH"] = str(scratch)
 try:
     manager.launch("worker", [manager.PY, "-m", "dynamism.worker"], scratch)
     manager.launch("web", ["node", "node_modules/next/dist/bin/next", "start"], manager.WEB)
+    for name, row in manager.records().items():
+        assert manager.wait_for_owned(row, 8), name
     time.sleep(1)
     for name, row in manager.records().items():
         assert manager.owned(row), name
-        assert manager.owned(dict(row, created=row["created"] + 1)) is None
+        assert manager.wait_for_owned(dict(row, created=row["created"] + 1), 0.15) is None
+    from unittest.mock import patch
+    with patch.object(manager, "owned", side_effect=[None, manager.owned(row)]) as check:
+        assert manager.wait_for_owned(row, 2)
+        assert check.call_count == 2
 finally:
     manager.stop()
 assert not manager.STATE.exists()

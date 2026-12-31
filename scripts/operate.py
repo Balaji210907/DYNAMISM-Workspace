@@ -275,11 +275,26 @@ def wait_for(url, expected, seconds=100):
     raise RuntimeError(f"{url} failed readiness ({error}). Inspect .run logs.")
 
 
+def wait_for_owned(row, seconds):
+    """A macOS framework launcher can still be replacing itself immediately after Popen."""
+    import psutil
+
+    end = time.monotonic() + seconds
+    while True:
+        proc = owned(row)
+        if proc is not None or time.monotonic() >= end or not psutil.pid_exists(row["pid"]):
+            return proc
+        time.sleep(0.1)
+
+
 def health(cfg, seconds=12):
     base = os.environ["NEXT_PUBLIC_API_BASE_URL"]
     rows = records()
     for name in ("gateway", "api", "worker", "web"):
-        require(name in rows and owned(rows[name]), f"{name} down or unverified. Inspect .run/{name}.log")
+        require(
+            name in rows and wait_for_owned(rows[name], min(8, seconds)) is not None,
+            f"{name} down or unverified. Inspect .run/{name}.log",
+        )
     wait_for(
         cfg.gateway_url + "/health",
         lambda r: r.json()["status"] == "ok"
