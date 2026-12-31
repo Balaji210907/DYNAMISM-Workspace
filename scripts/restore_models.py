@@ -67,19 +67,24 @@ def download(model, names, scratch):
 
 
 def prepare(install=False, deep=False, *, skip_models=False, skip_ollama=False):
-    available = tags()
+    _restore_entries(MANIFEST, install, deep, skip_models=skip_models, skip_ollama=skip_ollama)
+
+
+def _restore_entries(entries, install, deep, *, skip_models=False, skip_ollama=False):
+    """The application always requires the full manifest. CI can stage media files first."""
+    available = tags() if any(m["runtime"] == "ollama" for m in entries) else {}
     cache = os.environ.get("DYNAMISM_MODEL_IMPORT")
     if install:
         missing_bytes = sum(
             spec[0]
-            for entry in MANIFEST
+            for entry in entries
             if "files" in entry
             for rel, spec in entry["files"].items()
             if not (MODELS / entry["folder"] / rel).exists()
         )
         if shutil.disk_usage(MODELS).free < missing_bytes + 1024**3:
             raise RuntimeError("Insufficient storage for the missing model files and installation cache")
-    for model in MANIFEST:
+    for model in entries:
         ref = model["id"]
         if model["runtime"] == "ollama":
             if ref not in available and install and not skip_ollama:
@@ -126,7 +131,7 @@ def prepare(install=False, deep=False, *, skip_models=False, skip_ollama=False):
                 target = folder / name
                 target.parent.mkdir(parents=True, exist_ok=True)
                 (scratch / name).rename(target)
-    print(f"Verified {len(MANIFEST)} runtime entries ({'SHA-256' if deep else 'sizes'} and Ollama digests).")
+    print(f"Verified {len(entries)} runtime entries ({'SHA-256' if deep else 'sizes'} and Ollama digests).")
 
 
 if __name__ == "__main__":

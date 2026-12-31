@@ -682,7 +682,7 @@ class PptxRenderer(MarkdownRenderer):
     id = "renderer.pptx"
     formats = ("pptx",)
     dependencies = ("python-pptx",)
-    limitations = "One slide per content section; speaker notes only when explicitly included."
+    limitations = "Long sections continue across slides. Notes are opt-in."
 
     def render(self, content: dict[str, Any], *, options: dict[str, Any] | None = None) -> bytes:
         from pptx import Presentation
@@ -694,37 +694,82 @@ class PptxRenderer(MarkdownRenderer):
         title_slide.shapes.title.text = str(content.get("title") or "Untitled deliverable")
         if len(title_slide.placeholders) > 1:
             title_slide.placeholders[1].text = str(content.get("subtitle") or content.get("definition_id") or "")
-        for section in _sections(content):
+        refs = list(dict.fromkeys(
+            str(c.get("evidence_id") or c.get("id")) for c in _citations(content)
+            if c.get("evidence_id") or c.get("id")
+        ))
+        numbers = {ref: i for i, ref in enumerate(refs, 1)}
+        used: set[str] = set()
+
+        def add_page(title, rows, sources, notes=None):
+            from pptx.dml.color import RGBColor
+            from pptx.enum.text import MSO_ANCHOR, MSO_AUTO_SIZE
+
             slide = presentation.slides.add_slide(presentation.slide_layouts[1])
-            slide.shapes.title.text = str(section.get("title") or section.get("id") or "Section")
+            slide.shapes.title.text = title
             body = slide.placeholders[1]
             frame = body.text_frame
             frame.clear()
-            bullets: list[str] = []
-            for block in _blocks(section):
-                kind = block.get("type")
-                if kind == "table":
-                    columns = [str(column) for column in (block.get("columns") or [])]
-                    if columns:
-                        bullets.append(" | ".join(columns))
-                    for row in (block.get("rows") or [])[:8]:
-                        if isinstance(row, list):
-                            bullets.append(" | ".join(str(cell) for cell in row))
-                else:
-                    bullets.extend(_text_of_block(block))
-            bullets = [bullet for bullet in bullets if bullet.strip()][:12] or ["No content."]
-            for index, line in enumerate(bullets):
-                paragraph = frame.paragraphs[0] if index == 0 else frame.add_paragraph()
-                paragraph.text = line[:400]
-                for run in paragraph.runs:
-                    run.font.size = Pt(18 if index == 0 else 14)
-            citations = _citation_lines(content)
-            if citations:
-                frame.add_paragraph().text = "Evidence: " + ", ".join(
-                    line.split("] ", 1)[-1].split(" ", 1)[0] for line in citations
+            frame.word_wrap = True
+            frame.auto_size = MSO_AUTO_SIZE.TEXT_TO_FIT_SHAPE
+            frame.vertical_anchor = MSO_ANCHOR.TOP
+            # Set all four coordinates when overriding a layout placeholder.
+            # PowerPoint treats omitted dimensions on a partial transform as zero.
+            body.left, body.top = Pt(36), Pt(120)
+            body.width, body.height = Pt(648), Pt(300)
+            for i, line in enumerate(rows):
+                paragraph = frame.paragraphs[0] if not i else frame.add_paragraph()
+                paragraph.text = line
+                paragraph.font.size = Pt(18)
+                paragraph.space_before = Pt(0)
+                paragraph.space_after = Pt(7)
+            if sources:
+                # Keep identifiers readable and entirely separate from the bullet list.
+                box = slide.shapes.add_textbox(body.left, Pt(445), body.width, Pt(80))
+                foot = box.text_frame
+                foot.word_wrap = True
+                foot.auto_size = MSO_AUTO_SIZE.TEXT_TO_FIT_SHAPE
+                foot.text = "Evidence" + "\n" + "\n".join(
+                    "     ".join(f"[{numbers[ref]}] {ref}" for ref in sources[i:i + 2])
+                    for i in range(0, len(sources), 2)
                 )
-            if include_notes and section.get("speaker_notes"):
-                slide.notes_slide.notes_text_frame.text = str(section["speaker_notes"])
+                for p in foot.paragraphs:
+                    p.font.size = Pt(11)
+                    p.font.color.rgb = RGBColor.from_string("385367")
+                    p.space_after = Pt(1)
+            if include_notes and notes:
+                slide.notes_slide.notes_text_frame.text = str(notes)
+
+        for section in _sections(content):
+            title = str(section.get("title") or section.get("id") or "Section")
+            notes = section.get("speaker_notes")
+            rows: list[str] = []
+            sources: list[str] = []
+            height = 0
+            for block in _blocks(section):
+                linked = [ref for ref in refs if ref in (block.get("evidence_ids") or [])]
+                marker = " ".join(f"[{numbers[ref]}]" for ref in linked)
+                for line in _text_of_block(block):
+                    if not line.strip():
+                        continue
+                    for part in textwrap.wrap(line, width=245):
+                        label = f"{part}  {marker}" if marker else part
+                        lines = len(textwrap.wrap(label, width=55))
+                        combined = list(dict.fromkeys(sources + linked))
+                        if rows and (height + lines > 9 or len(combined) > 6):
+                            add_page(title, rows, sources, notes)
+                            rows, sources, height = [], [], 0
+                            notes = None
+                        rows.append(label)
+                        height += lines
+                        sources = list(dict.fromkeys(sources + linked))[:6]
+                        used.update(sources)
+            add_page(title, rows or ["No content."], sources, notes)
+
+        # References without block anchors belong to the document as a whole.
+        remaining = [ref for ref in refs if ref not in used]
+        for i in range(0, len(remaining), 8):
+            add_page("Evidence references", [f"[{numbers[r]}] {r}" for r in remaining[i:i + 8]], [])
         presentation.core_properties.title = str(content.get("title") or "")
         presentation.core_properties.subject = str(content.get("definition_id") or "")
         presentation.core_properties.author = "DYNAMISM"

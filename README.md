@@ -11,9 +11,11 @@ Teams often have to recheck claims across scans, recordings and draft reports be
 | Target | Readiness | Installer |
 |---|---|---|
 | Windows 11 x64 | Native reference platform with local inference | [PowerShell](scripts/setup.ps1) |
-| Ubuntu LTS x64 | 22.04, 24.04 and 26.04 targets. Native model acceptance pending | [Bash](scripts/setup.sh) |
-| macOS 15+ Apple Silicon | ARM64 packages identified. Native model acceptance pending | [Bash](scripts/setup.sh) |
+| Ubuntu LTS x64 | Software checks passed on 24.04. 22.04 and 26.04 targeted. See native acceptance below | [Bash](scripts/setup.sh) |
+| macOS 15+ Apple Silicon | ARM64 software checks passed on macOS 15. See native acceptance below | [Bash](scripts/setup.sh) |
 | macOS Intel | Full stack blocked by missing pinned wheels for Torch, PaddlePaddle, ONNX Runtime and cryptography | Web and portable tooling checks only |
+
+The [native acceptance procedure](docs/VALIDATION.md#native-model-acceptance) covers separate real-model runs and how to check their results. CPU analysis of still images allows up to 600 seconds between the start of captioning and follow-up questions. See [vision settings](docs/ENVIRONMENT_VARIABLES.md) for overrides.
 
 Use 64-bit Python 3.12 with pip and venv, Node.js 24 LTS with npm, and [Ollama](https://ollama.com/download). Install Git for cloning and branch sync. Start Ollama on loopback and check that `ollama list` works. If necessary run `ollama serve` in another terminal. For an archive download, unpack the repository into a writable folder and open a terminal there. Script links display source code. Run the commands locally.
 

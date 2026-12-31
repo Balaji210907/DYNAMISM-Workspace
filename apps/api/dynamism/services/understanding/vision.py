@@ -97,6 +97,14 @@ def resolve_device(settings: Any) -> str:
     return "cuda" if requested == "cuda" else "cpu"
 
 
+def scene_budget(settings: Any, modality: str) -> float | None:
+    """Allow a slow CPU image caption to finish before asking about the scene."""
+    configured = getattr(settings, "model_fields_set", None)
+    if modality != "image" or configured is None or "vlm_time_budget_seconds" in configured:
+        return None
+    return 600.0 if resolve_device(settings) == "cpu" else None
+
+
 def _import_model_package(path: Path) -> Any:
     """Import the model code from the local directory without the Hub module cache.
 

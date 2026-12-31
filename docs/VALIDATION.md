@@ -1,4 +1,4 @@
-# Windows validation and acceptance procedure
+# Validation and acceptance procedure
 
 This document separates application results from release criteria. A model may refuse a request or fail evidence validation even when the runtime is healthy. Keep both the failure and the retest in a release report.
 
@@ -50,3 +50,14 @@ The original results above are historical. The subsequent Windows run passed 638
 6. Wait until the queue is idle. Stop, start, confirm the same project and artifact hashes, then stop again. Run setup twice with a stop between runs. Check the .env hash, SQLite project IDs and model timestamps. Test failure recovery on a disposable checkout with an occupied port and a missing dependency. Correct the cause and rerun. The failure exit must be nonzero.
 7. Disconnect external networking while leaving loopback available. Start the already installed Ollama service and app. Repeat local chat, scan, speech, embedding and transformation. Record which actions required the network. Reconnect before updating dependencies.
 8. Stop the app and run [the full test script](../scripts/test.ps1). Record every failure and skip, including missing speech voices. Compare with [CI](../.github/workflows/verify.yml) and attach only sanitized evidence to the pull request.
+
+
+## Native model acceptance
+
+The [standard CI matrix](../.github/workflows/verify.yml) installs pinned software and runs isolated tests without downloading production weights. Ubuntu 24.04 x64, macOS 15 ARM64 and Windows Server exercise the API. The Intel Mac job covers portable tooling and web only.
+
+The separate [native acceptance workflow](../.github/workflows/native-acceptance.yml) uses fresh GitHub-hosted Ubuntu and Apple Silicon runners. It is restricted to owner invocation using Run workflow after merge or an explicit `[native-acceptance]` commit marker on the release branch. Reserve it for release gates. Each runner requires a fresh download of the model set, runtime and dependencies. No model cache is published. Check actual disk and memory in the run before retrying a failed provision.
+
+The job verifies Ollama against pinned release hashes, restores manifest assets, stops the online model service and starts a new process tree under OS network isolation. Linux uses a private loopback-only network namespace. macOS uses a process sandbox. A rejected off-host connection is required before running the standard installer from local files. Success requires synthetic Hindi, Tamil and English speech, speaker detection, transcription, chat, embeddings, reranking, OCR, API access checks, migrations, worker and web readiness, restart and database integrity. A partial media-only result remains a failed gate. A model digest alone does not prove inference. Check the actual job logs for the target revision. Full human review and device-specific tests remain separate.
+
+The Windows reference scan now produces a hybrid search result with a source locator. The technical report, research summary and briefing recovered all six tested source facts using the extractive fallback. Three briefing sections explicitly identify gaps. These results supersede the historical scan observations above. Check both shape bounds and rendered text when reviewing PPTX files.

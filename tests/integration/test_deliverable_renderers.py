@@ -269,3 +269,38 @@ def test_renderer_validation_detects_missing_content() -> None:
     result = renderer.validate(data, tampered)
     assert result.valid is False
     assert "A different title" in result.details["missing"]
+
+
+def test_slides_paginate_long_evidence_without_clipping():
+    from pptx import Presentation
+    from pptx.util import Pt
+
+    from dynamism.services.deliverables.renderers import PptxRenderer
+
+    refs = [f"evd_{n:026d}" for n in range(15)]
+    blocks = [
+        {"type": "paragraph", "text": f"Finding number {i}.", "evidence_ids": [ref]}
+        for i, ref in enumerate(refs)
+    ]
+    blocks.append({"type": "paragraph", "text": "example " * 90 + "last word"})
+    content = {
+        "title": "Evidence review",
+        "sections": [{"title": "Findings", "blocks": blocks}],
+        "citations": [{"evidence_id": ref} for ref in refs],
+    }
+    data = PptxRenderer().render(content)
+    presentation = Presentation(io.BytesIO(data))
+    assert len(presentation.slides) > 2
+    texts = []
+    for slide in presentation.slides:
+        for shape in slide.shapes:
+            if not shape.has_text_frame:
+                continue
+            assert shape.width > 0 and shape.height > 0
+            assert shape.top + shape.height <= presentation.slide_height
+            texts.append(shape.text)
+            if shape.text.startswith("Evidence\n"):
+                assert all(p.font.size == Pt(11) for p in shape.text_frame.paragraphs)
+    joined = "\n".join(texts)
+    assert "last word" in " ".join(joined.split())
+    assert all(joined.count(ref) == 1 for ref in refs)
