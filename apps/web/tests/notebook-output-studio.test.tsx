@@ -183,7 +183,7 @@ describe("NotebookOutputStudio", () => {
     expect(screen.getByTestId("studio-tile-infographic")).toBeTruthy();
     expect(screen.getByTestId("studio-tile-reports")).toBeTruthy();
     expect(screen.getByText("Audio Overview")).toBeTruthy();
-    expect(screen.getAllByText("Soon").length).toBeGreaterThanOrEqual(5);
+    expect(screen.getAllByText("Soon").length).toBeGreaterThanOrEqual(4);
   });
 
   it("opens Customise Infographic modal, updates format and quick chips, and saves selection", async () => {

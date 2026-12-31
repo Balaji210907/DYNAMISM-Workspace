@@ -18,6 +18,7 @@ import { CheckCircleIcon, DownloadIcon, FileIcon, FileTextIcon, ShieldIcon, Spar
 import { ContentPreview, isAcknowledgeableSecurityReason, ReviewStatusChip } from "../review/content-preview";
 import { useToast } from "../toast";
 import { MindMapArtifactPreview } from "./mindmap-viewer";
+import { FlashcardsArtifactPreview } from "./flashcards-viewer";
 
 const IMAGE_FORMATS = new Set(["png", "jpg", "jpeg", "webp", "svg"]);
 const AUDIO_FORMATS = new Set(["wav", "mp3"]);
@@ -902,6 +903,8 @@ export function MultiOutputPanel({
                 {/* Visual preview (PNG/PDF) or interactive mind map + full structured sections preview */}
                 {artifact.deliverable_id === "vis.mind_map" ? (
                   <MindMapArtifactPreview artifact={artifact} allowSecurityConfirm={ackSecurityAlerts} />
+                ) : artifact.deliverable_id === "vis.flashcards" ? (
+                  <FlashcardsArtifactPreview artifact={artifact} allowSecurityConfirm={ackSecurityAlerts} />
                 ) : (
                   <>
                     <BinaryArtifactPreview artifact={artifact} allowSecurityConfirm={ackSecurityAlerts} />

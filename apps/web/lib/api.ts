@@ -630,6 +630,81 @@ export const api = {
       limitations: string[];
       note: string;
     }>("/conversions/capabilities"),
+  conversionHub: () =>
+    request<{
+      phase: number;
+      name: string;
+      count: number;
+      categories: { id: string; count: number }[];
+      tools: ConversionHubTool[];
+      note: string;
+    }>("/conversions/hub"),
+  runConversionTool: (toolId: string, files: File[], options: Record<string, unknown>) => {
+    const form = new FormData();
+    files.forEach((file) => form.append("files", file));
+    form.append("options", JSON.stringify(options));
+    return request<{
+      tool_id: string;
+      status: string;
+      count: number;
+      outputs: { filename: string; mime_type: string; size_bytes: number; data_base64: string }[];
+      note: string;
+    }>(`/conversions/hub/${encodeURIComponent(toolId)}`, {
+      method: "POST",
+      body: form,
+      timeoutMs: 180000,
+    });
+  },
+  toolkitHub: () =>
+    request<{
+      phase: number;
+      name: string;
+      count: number;
+      categories: { id: string; count: number }[];
+      tools: ToolkitTool[];
+      note: string;
+    }>("/conversions/toolkit"),
+  runToolkitTool: (toolId: string, files: File[], options: Record<string, unknown>) => {
+    const form = new FormData();
+    files.forEach((file) => form.append("files", file));
+    form.append("options", JSON.stringify(options));
+    return request<{
+      tool_id: string;
+      status: string;
+      count: number;
+      outputs: { filename: string; mime_type: string; size_bytes: number; data_base64: string }[];
+      note: string;
+    }>(`/conversions/toolkit/${encodeURIComponent(toolId)}`, {
+      method: "POST",
+      body: form,
+      timeoutMs: 180000,
+    });
+  },
+  everydayHub: () =>
+    request<{
+      phase: number;
+      name: string;
+      count: number;
+      categories: { id: string; count: number }[];
+      tools: ToolkitTool[];
+      note: string;
+    }>("/conversions/everyday"),
+  runEverydayTool: (toolId: string, files: File[], options: Record<string, unknown>) => {
+    const form = new FormData();
+    files.forEach((file) => form.append("files", file));
+    form.append("options", JSON.stringify(options));
+    return request<{
+      tool_id: string;
+      status: string;
+      count: number;
+      outputs: { filename: string; mime_type: string; size_bytes: number; data_base64: string }[];
+      note: string;
+    }>(`/conversions/everyday/${encodeURIComponent(toolId)}`, {
+      method: "POST",
+      body: form,
+      timeoutMs: 300000,
+    });
+  },
   listConversions: (projectId?: string) =>
     request<{ items: ConversionRecord[]; count: number }>(
       `/conversions${projectId ? `?project_id=${encodeURIComponent(projectId)}` : ""}`,
@@ -1054,6 +1129,54 @@ export const api = {
       body: JSON.stringify({ reason }),
     }),
 };
+
+export interface ConversionHubOption {
+  key: string;
+  label: string;
+  type: "text" | "number" | "range" | "select";
+  default?: string | number;
+  choices?: string[];
+  placeholder?: string;
+  min?: number;
+  max?: number;
+}
+
+export interface ConversionHubTool {
+  id: string;
+  name: string;
+  description: string;
+  category: string;
+  accept: string;
+  multiple: boolean;
+  icon?: string;
+  options: ConversionHubOption[];
+}
+
+export interface ToolkitInput {
+  key: string;
+  label: string;
+  type: "text" | "textarea" | "number" | "select" | "password" | "file";
+  default?: string | number;
+  choices?: string[];
+  placeholder?: string;
+  min?: number;
+  max?: number;
+  accept?: string;
+  help?: string;
+  required?: boolean;
+  choices_by?: Record<string, string[]>;
+  choices_by_source?: string;
+}
+
+export interface ToolkitTool {
+  id: string;
+  name: string;
+  description: string;
+  category: string;
+  icon?: string;
+  multiple: boolean;
+  inputs: ToolkitInput[];
+}
 
 export type JsonObject = Record<string, unknown>;
 
