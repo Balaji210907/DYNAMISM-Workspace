@@ -1131,7 +1131,7 @@ def build_generation_instruction(
         visual = " visual block" if section.visual else ""
         tabular = " table block" if section.tabular else ""
         lines.append(f"- id={section.id}; title={section.title}; {marker}{visual}{tabular}")
-    if any(section.visual for section in definition.sections):
+    if definition.id != "vis.flashcards" and any(section.visual for section in definition.sections):
         requested_layout = str((output_constraints or {}).get("infographic_layout") or "").strip().lower()
         layout_hint = (
             f"Requested visual layout style: '{requested_layout}'. "
@@ -1160,6 +1160,24 @@ def build_generation_instruction(
             "Output shape example (replace labels and evidence ids with real content): "
             '{"definition_id":"vis.mind_map","title":"Topic Mind Map","sections":[{"id":"map","title":"Mind Map","blocks":[{"type":"diagram","kind":"source_derived_claim","title":"Concept Map","evidence_ids":["E1","E2"],"nodes":[{"id":"n1","label":"Central Topic","group":"root","detail":""},{"id":"n2","label":"Key Branch","group":"branch","detail":"Short fact from source."}],"edges":[{"from":"n1","to":"n2"}]}]}],"citations":[],"gaps":[]}. '
             "If the user or Additional instructions asks for a focus, depth or specific branch names, follow it while keeping the tree shape."
+        )
+    if definition.id == "vis.flashcards":
+        count = str((output_constraints or {}).get("flashcard_count") or "10").strip()
+        difficulty = str((output_constraints or {}).get("flashcard_difficulty") or "medium").strip().lower()
+        lines.append(
+            "Flashcards structure (strict): Emit the single required section id=cards containing ONE diagram block. "
+            "The block fields are: type='diagram', kind='source_derived_claim', title, evidence_ids, nodes. "
+            "Each node is one flashcard: id (c1, c2, ...), label = the question (6 to 18 words, ends with a question mark), "
+            "detail = the answer (1 to 3 sentences, max about 35 words), group = a short topic tag (1 to 3 words), "
+            "explanation = one short source-grounded sentence about why the answer matters (max 25 words, no new numbers). "
+            f"Emit exactly {count} cards. Difficulty is {difficulty}: easy means direct recall questions, medium means "
+            "understanding questions, hard means application or analysis questions. "
+            "Use only facts, numbers, names and dates from the source evidence. "
+            "NEVER output placeholder text such as 'Question 1', 'Answer here', 'Short fact from source' or 'Central Topic'. "
+            "Node ids are unique short ids. The diagram block itself MUST have an evidence_ids array containing ONLY short "
+            "evidence ids copied exactly from the EVIDENCE section. "
+            "Do NOT put evidence_ids, kind, type or any extra field inside nodes; only id, label, group, detail and explanation "
+            "belong on a node. If the user or Additional instructions asks for a topic or focus, follow it while keeping the shape."
         )
     if definition.id in SUMMARY_DELIVERABLE_IDS:
         requested_sum_layout = str((output_constraints or {}).get("summary_layout") or "").strip().lower()
@@ -2274,7 +2292,7 @@ def finalize_request(request_id: str) -> None:
                 is_video_def = fmt == "mp4"
                 is_email_def = definition.id == "writ.management_memo"
                 is_post_def = definition.id == "vis.social_card"
-                is_infographic_def = definition.id.startswith("vis.") and not is_post_def and definition.id != "vis.mind_map"
+                is_infographic_def = definition.id.startswith("vis.") and not is_post_def and definition.id not in {"vis.mind_map", "vis.flashcards"}
                 options = {
                     "format": fmt,
                     "include_notes": bool(template.include_notes) if template else False,

@@ -50,6 +50,8 @@ interface DraftState {
   videoFocusNote: string;
   videoVoice: string;
   videoLanguage: string;
+  flashcardCount: string;
+  flashcardDifficulty: string;
 }
 
 const EMPTY_DRAFT: DraftState = {
@@ -84,6 +86,8 @@ const EMPTY_DRAFT: DraftState = {
   videoFocusNote: "",
   videoVoice: "female",
   videoLanguage: "en",
+  flashcardCount: "10",
+  flashcardDifficulty: "medium",
 };
 
 // Older drafts may hold display labels; the API accepts the enum values only.
@@ -476,6 +480,10 @@ export function CreateWorkflow({ portalMode = "admin" }: { portalMode?: "admin" 
       const hasAudio = selectedIds.some((id) => audioIds.has(id));
       const videoIds = new Set(["vid.explainer_video"]);
       const hasVideo = selectedIds.some((id) => videoIds.has(id));
+      if (selectedIds.includes("vis.flashcards")) {
+        constraints.flashcard_count = draft.flashcardCount || "10";
+        constraints.flashcard_difficulty = draft.flashcardDifficulty || "medium";
+      }
       const created = await api.createTransformation({
         project_id: draft.projectId,
         task_id: task.id,
@@ -671,8 +679,10 @@ export function CreateWorkflow({ portalMode = "admin" }: { portalMode?: "admin" 
           videoFocus={draft.videoFocus}
           videoFocusNote={draft.videoFocusNote}
           videoVoice={draft.videoVoice}
-          videoLanguage={draft.videoLanguage}
-          styleGuideId={draft.styleGuideId}
+                     videoLanguage={draft.videoLanguage}
+           flashcardCount={draft.flashcardCount}
+           flashcardDifficulty={draft.flashcardDifficulty}
+           styleGuideId={draft.styleGuideId}
           styleGuides={styleGuides}
           sourceCount={sourceCount}
           promptGoal={draft.prompt}
@@ -693,7 +703,9 @@ export function CreateWorkflow({ portalMode = "admin" }: { portalMode?: "admin" 
           onChangeVideoFocusNote={(value) => update("videoFocusNote", value)}
           onChangeVideoVoice={(value) => update("videoVoice", value)}
           onChangeVideoLanguage={(value) => update("videoLanguage", value)}
-          onChangeStyleGuideId={(value) => update("styleGuideId", value)}
+                     onChangeStyleGuideId={(value) => update("styleGuideId", value)}
+           onChangeFlashcardCount={(value) => update("flashcardCount", value)}
+           onChangeFlashcardDifficulty={(value) => update("flashcardDifficulty", value)}
           onContinueToReview={() => setStep(3)}
           onNotify={notify}
         />

@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
+import { ConversionHub } from "@/components/conversion/hub";
 
-export default function LegacyConversionsPage() {
-  redirect("/transformations/new?mode=convert");
+export default function ConversionsPage() {
+  return <ConversionHub />;
 }

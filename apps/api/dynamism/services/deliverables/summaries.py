@@ -870,7 +870,18 @@ def render_html_to_pdf_bytes(html_text: str) -> bytes | None:
             f"--print-to-pdf={pdf_path}",
             html_path.as_uri(),
         ]
-        result = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30, check=False)
+        run_kwargs: dict[str, object] = {}
+        if os.name == "nt":
+            run_kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        result = subprocess.run(
+            cmd,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=30,
+            check=False,
+            **run_kwargs,
+        )
         # Edge can hand printing to a child and exit before that child flushes
         # the PDF. Never accept a partial file or clean up the profile early.
         if result.returncode == 0:

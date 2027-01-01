@@ -54,10 +54,12 @@ export const WORKSPACES: WorkspaceNavItem[] = [
     description: "Start a transformation or convert a file",
     href: "/transformations/new",
     icon: PlusIcon,
-    match: ["/transformations/new", "/conversions"],
+    match: ["/transformations/new", "/conversions", "/toolkit", "/everyday"],
     children: [
       { href: "/transformations/new", label: "New transformation" },
-      { href: "/transformations/new?mode=convert", label: "File conversion" },
+      { href: "/conversions", label: "File conversion" },
+      { href: "/toolkit", label: "Organization & IT tools" },
+      { href: "/everyday", label: "Everyday tools" },
     ],
   },
   {
@@ -247,9 +249,12 @@ export function workspacesForRole(role?: AccountRole | null): WorkspaceNavItem[]
         ...item,
         number,
         href: "/supervisor-portal/create",
-        match: ["/supervisor-portal/create", "/transformations/new", "/conversions"],
+        match: ["/supervisor-portal/create", "/transformations/new", "/conversions", "/toolkit", "/everyday"],
         children: [
           { href: "/supervisor-portal/create", label: "Inputs, goals & generate" },
+          { href: "/conversions", label: "File conversion" },
+          { href: "/toolkit", label: "Organization & IT tools" },
+          { href: "/everyday", label: "Everyday tools" },
         ],
       };
     }

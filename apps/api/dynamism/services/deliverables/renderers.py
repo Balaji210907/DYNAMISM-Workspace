@@ -252,6 +252,10 @@ class HtmlRenderer(MarkdownRenderer):
             from .mindmap import render_mindmap_html
 
             return render_mindmap_html(content, options=options).encode("utf-8")
+        if str(def_id or content.get("definition_id") or "").strip().lower() == "vis.flashcards":
+            from .flashcards import render_flashcards_html
+
+            return render_flashcards_html(content, options=options).encode("utf-8")
         if is_summary_deliverable(def_id, options) or is_email_letter(def_id, options) or content_has_non_latin(content):
             return render_summary_html(content, options=options).encode("utf-8")
 
@@ -337,6 +341,10 @@ class HtmlRenderer(MarkdownRenderer):
             from .mindmap import validate_mindmap_html
 
             return validate_mindmap_html(data, content)
+        if str(content.get("definition_id") or "").strip().lower() == "vis.flashcards":
+            from .flashcards import validate_flashcards_html
+
+            return validate_flashcards_html(data, content)
         text = data.decode("utf-8")
         unescaped = html.unescape(text)
         missing = []

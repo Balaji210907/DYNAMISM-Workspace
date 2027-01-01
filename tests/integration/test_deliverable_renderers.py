@@ -85,7 +85,7 @@ def test_every_active_definition_renders_and_validates_all_declared_formats() ->
 def test_every_active_definition_validates_structured_content() -> None:
     registry = _registry()
     active = [item for item in registry.all() if item.selectable]
-    assert len(active) == 163
+    assert len(active) == 164
     for item in active:
         definition = item.definition
         content = default_content(definition, EVIDENCE_ID)

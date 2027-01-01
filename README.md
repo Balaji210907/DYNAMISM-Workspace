@@ -72,7 +72,7 @@ flowchart TD
 
 Retrieval combines lexical matching with available embeddings and reranking. The Canonical Evidence State records observations and claims with links to their sources. Validation checks structure, evidence references and numbers. Faithfulness evaluation and review flags help identify unsupported claims. These checks cannot guarantee that a generated statement is true.
 
-The repository contains 171 catalogue definitions. Its registry marks 163 selectable and eight defined only. Registry labels describe capabilities, not individual quality certifications. Formats include PDF, DOCX, PPTX, spreadsheets, graphics, audio and video. Format conversion can run without text generation. There is no blockchain dependency. The [router configuration](models/registry.yaml), [catalogue](catalog/outputs), [tests](tests) and [migration results](docs/VALIDATION.md) describe the current scope. Earlier phase reports in this tree are historical records.
+The repository contains 172 catalogue definitions. Its registry marks 164 selectable and eight defined only. Registry labels describe capabilities, not individual quality certifications. Formats include PDF, DOCX, PPTX, spreadsheets, graphics, audio and video. Format conversion can run without text generation. There is no blockchain dependency. The [router configuration](models/registry.yaml), [catalogue](catalog/outputs), [tests](tests) and [migration results](docs/VALIDATION.md) describe the current scope. Earlier phase reports in this tree are historical records.
 
 ## Hardware and storage
 
