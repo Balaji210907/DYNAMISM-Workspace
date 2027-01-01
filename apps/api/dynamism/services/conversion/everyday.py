@@ -19,10 +19,11 @@ import shutil
 import subprocess
 import tempfile
 from collections import Counter
+from collections.abc import Callable
 from datetime import date, datetime, timedelta
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from ...errors import DynamismError, ErrorCode
@@ -34,6 +35,7 @@ from .hub import (
     _err,
     _ext,
     _option_int,
+    _static_html_fragment,
     _stem,
 )
 from .toolkit import (
@@ -177,10 +179,7 @@ def _tool_find_replace(files: list[Uploaded], options: dict[str, Any]) -> list[O
     except re.error as exc:
         raise _err(f"The regular expression is not valid: {exc}.") from exc
     try:
-        if mode == "Regex":
-            replaced = regex.sub(replace, text)
-        else:
-            replaced = regex.sub(lambda _match: replace, text)
+        replaced = regex.sub(replace, text) if mode == "Regex" else regex.sub(lambda _match: replace, text)
     except re.error as exc:
         raise _err(f"The replacement pattern is not valid: {exc}.") from exc
     return [Output("replaced.txt", "text/plain", replaced.encode("utf-8"))]
@@ -260,7 +259,7 @@ def _markdown_to_html(markdown_text: str) -> str:
         )
     except Exception as exc:  # noqa: BLE001
         raise _err(f"The Markdown could not be rendered: {exc}.") from exc
-    return _html_document("Markdown preview", body)
+    return _html_document("Markdown preview", _static_html_fragment(body))
 
 
 def _tool_markdown_preview(files: list[Uploaded], options: dict[str, Any]) -> list[Output]:
@@ -985,10 +984,7 @@ def _tool_amount_in_words(files: list[Uploaded], options: dict[str, Any]) -> lis
     else:
         words = f"{whole_words} {major_word} Only"
         cheque_tail = "Only"
-    if indian or code == "INR":
-        cheque = f"{major_plural} {whole_words} {cheque_tail}"
-    else:
-        cheque = words
+    cheque = f"{major_plural} {whole_words} {cheque_tail}" if indian or code == "INR" else words
     output = (
         f"Amount: {amount:,.2f} {code}\n"
         f"Currency: {code} ({major_name})\n"
@@ -1639,7 +1635,7 @@ def run_tool(tool_id: str, files: list[Uploaded], options: dict[str, Any] | None
     except DynamismError:
         raise
     except Exception as exc:  # noqa: BLE001
-        raise _err(f"The tool failed: {type(exc).__name__}: {str(exc)[:200]}") from exc
+        raise _err(f"The tool failed: {type(exc).__name__}") from exc
     if not outputs:
         raise _err("The tool produced no output.")
     return {

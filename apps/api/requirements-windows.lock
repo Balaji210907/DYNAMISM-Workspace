@@ -98,6 +98,9 @@ pymupdf_layout==2.3
 pycparser==3.12
 python-barcode==0.16.1
 qrcode==8.3.1
+# Two pure Python dependencies of extract-msg ship only as source.
+--no-binary=red-black-tree-mod,win-unicode-console
+win-unicode-console==0.5 ; sys_platform == "win32"
 red-black-tree-mod==1.22
 tabulate==0.10.0
 tinycss2==1.5.1

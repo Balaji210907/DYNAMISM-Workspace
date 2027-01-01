@@ -20,14 +20,17 @@ import secrets
 import string
 import tomllib
 import uuid
-from datetime import date, datetime, time as dt_time, timedelta, timezone
+from collections.abc import Callable
+from contextlib import suppress
+from datetime import UTC, date, datetime, timedelta
+from datetime import time as dt_time
 from pathlib import Path
-from typing import Any, Callable
-from urllib.parse import quote, unquote, urlparse
+from typing import Any
+from urllib.parse import quote, unquote
 
 import yaml
 
-from ...errors import ErrorCode, DynamismError
+from ...errors import DynamismError, ErrorCode
 from .hub import (
     MAX_TOTAL_BYTES,
     Output,
@@ -38,14 +41,11 @@ from .hub import (
     _html_to_pdf,
     _open_image,
     _open_pdf,
-    _option_float,
     _option_int,
     _parse_pages,
     _pdf_bytes,
-    _require,
     _save_image,
     _stem,
-    _text,
 )
 
 MAX_TEXT_CHARS = 500_000
@@ -166,7 +166,7 @@ def _tool_json_csv(files: list[Uploaded], options: dict[str, Any]) -> list[Outpu
             row = []
             for column in columns:
                 value = record.get(column)
-                if isinstance(value, (dict, list)):
+                if isinstance(value, dict | list):
                     row.append(json.dumps(value, ensure_ascii=False))
                 elif value is None:
                     row.append("")
@@ -211,8 +211,9 @@ def _tool_toml_to_json(files: list[Uploaded], options: dict[str, Any]) -> list[O
 
 
 def _tool_xml_formatter(files: list[Uploaded], options: dict[str, Any]) -> list[Output]:
-    from defusedxml import ElementTree as SafeET
     import xml.etree.ElementTree as StdET
+
+    from defusedxml import ElementTree as SafeET
 
     raw = _require_text(options, "text", "XML input").strip()
     try:
@@ -312,11 +313,11 @@ def _sql_quote(value: Any) -> str:
         return "NULL"
     if isinstance(value, bool):
         return "1" if value else "0"
-    if isinstance(value, (int, float)) and not isinstance(value, bool):
+    if isinstance(value, int | float) and not isinstance(value, bool):
         if isinstance(value, float) and (math.isnan(value) or math.isinf(value)):
             return "NULL"
         return str(value)
-    text = json.dumps(value, ensure_ascii=False) if isinstance(value, (dict, list)) else str(value)
+    text = json.dumps(value, ensure_ascii=False) if isinstance(value, dict | list) else str(value)
     return "'" + text.replace("'", "''") + "'"
 
 
@@ -328,7 +329,7 @@ def _sql_type(values: list[Any]) -> str:
         return "INTEGER"
     if all(isinstance(value, int) and not isinstance(value, bool) for value in present):
         return "INTEGER"
-    if all(isinstance(value, (int, float)) and not isinstance(value, bool) for value in present):
+    if all(isinstance(value, int | float) and not isinstance(value, bool) for value in present):
         return "REAL"
     return "TEXT"
 
@@ -385,7 +386,7 @@ def _infer_schema(value: Any) -> dict[str, Any]:
         properties = {str(key): _infer_schema(item) for key, item in value.items()}
         schema: dict[str, Any] = {"type": "object", "properties": properties}
         if properties:
-            schema["required"] = [str(key) for key in value.keys()]
+            schema["required"] = [str(key) for key in value]
         return schema
     return {"type": "string"}
 
@@ -563,10 +564,7 @@ def _tool_url_encode(files: list[Uploaded], options: dict[str, Any]) -> list[Out
         result = unquote(raw)
         name = "decoded.txt"
     else:
-        if mode.startswith("full"):
-            result = quote(raw, safe=":/?&=#%+@;,$[]!*'()~")
-        else:
-            result = quote(raw, safe="")
+        result = quote(raw, safe=":/?&=#%+@;,$[]!*'()~") if mode.startswith("full") else quote(raw, safe="")
         name = "encoded.txt"
     return [Output(name, "text/plain", result.encode("utf-8"))]
 
@@ -580,9 +578,9 @@ def _b64url_decode(segment: str) -> bytes:
 
 
 def _iso_claim(value: Any) -> str | None:
-    if isinstance(value, (int, float)) and not isinstance(value, bool):
+    if isinstance(value, int | float) and not isinstance(value, bool):
         try:
-            return datetime.fromtimestamp(float(value), tz=timezone.utc).isoformat().replace("+00:00", "Z")
+            return datetime.fromtimestamp(float(value), tz=UTC).isoformat().replace("+00:00", "Z")
         except (OverflowError, OSError, ValueError):
             return None
     return None
@@ -602,13 +600,13 @@ def _tool_jwt_decoder(files: list[Uploaded], options: dict[str, Any]) -> list[Ou
         raise _err("The JWT header or payload is not valid JSON.") from exc
     if not isinstance(header, dict) or not isinstance(payload, dict):
         raise _err("The JWT header and payload must be JSON objects.")
-    now = datetime.now(timezone.utc).timestamp()
+    now = datetime.now(UTC).timestamp()
     claims: dict[str, Any] = {}
     for key in ("exp", "iat", "nbf"):
         if key in payload:
             iso = _iso_claim(payload[key])
             claims[key] = {"value": payload[key], "iso": iso}
-            if isinstance(payload[key], (int, float)):
+            if isinstance(payload[key], int | float):
                 claims[key]["status"] = "expired" if key == "exp" and payload[key] < now else (
                     "not_yet_valid" if key == "nbf" and payload[key] > now else "ok"
                 )
@@ -624,7 +622,7 @@ def _tool_jwt_decoder(files: list[Uploaded], options: dict[str, Any]) -> list[Ou
 
 
 def _uuid_v7() -> str:
-    timestamp_ms = int(datetime.now(timezone.utc).timestamp() * 1000) & ((1 << 48) - 1)
+    timestamp_ms = int(datetime.now(UTC).timestamp() * 1000) & ((1 << 48) - 1)
     random_a = secrets.randbits(12)
     random_b = secrets.randbits(62)
     value = (timestamp_ms << 80) | (0x7 << 76) | (random_a << 64) | (0x2 << 62) | random_b
@@ -650,14 +648,14 @@ def _tool_uuid_generator(files: list[Uploaded], options: dict[str, Any]) -> list
 def _parse_timestamp(value: str) -> datetime:
     raw = value.strip()
     if not raw or raw.lower() == "now":
-        return datetime.now(timezone.utc)
+        return datetime.now(UTC)
     normalized = raw.replace("Z", "+00:00")
     if re.fullmatch(r"-?\d+(?:\.\d+)?", normalized):
         number = float(normalized)
         if abs(number) >= 1e11:
             number /= 1000.0
         try:
-            return datetime.fromtimestamp(number, tz=timezone.utc)
+            return datetime.fromtimestamp(number, tz=UTC)
         except (OverflowError, OSError, ValueError) as exc:
             raise _err("The Unix timestamp is outside the supported range.") from exc
     try:
@@ -665,8 +663,8 @@ def _parse_timestamp(value: str) -> datetime:
     except ValueError as exc:
         raise _err("Enter a Unix timestamp (seconds or milliseconds) or an ISO date such as 2026-12-27T10:30:00Z.") from exc
     if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=timezone.utc)
-    return parsed.astimezone(timezone.utc)
+        parsed = parsed.replace(tzinfo=UTC)
+    return parsed.astimezone(UTC)
 
 
 def _tool_timestamp_converter(files: list[Uploaded], options: dict[str, Any]) -> list[Output]:
@@ -765,7 +763,7 @@ def _cron_next(expression: str, count: int) -> tuple[list[str], dict[str, Any]]:
         "day_of_week": _cron_explain(fields[4], "Day of week", 0, 7, _CRON_DAYS),
         "summary": f"Runs at minute {fields[0]}, hour {fields[1]}, day {fields[2]}, month {fields[3]}, weekday {fields[4]}.",
     }
-    start = datetime.now(timezone.utc).replace(second=0, microsecond=0) + timedelta(minutes=1)
+    start = datetime.now(UTC).replace(second=0, microsecond=0) + timedelta(minutes=1)
     found: list[str] = []
     sorted_hours = sorted(hours)
     sorted_minutes = sorted(minutes)
@@ -784,7 +782,7 @@ def _cron_next(expression: str, count: int) -> tuple[list[str], dict[str, Any]]:
         if current_day.month in months and day_match:
             for hour in sorted_hours:
                 for minute in sorted_minutes:
-                    candidate = datetime.combine(current_day, dt_time(hour, minute), tzinfo=timezone.utc)
+                    candidate = datetime.combine(current_day, dt_time(hour, minute), tzinfo=UTC)
                     if candidate < start:
                         continue
                     found.append(candidate.strftime("%Y-%m-%dT%H:%M:%SZ"))
@@ -1230,10 +1228,7 @@ def _tool_file_encrypt_decrypt(files: list[Uploaded], options: dict[str, Any]) -
     except InvalidTag as exc:
         raise _err("Wrong password or damaged file.") from exc
     name = Path(item.filename).name
-    if name.lower().endswith(".dynenc"):
-        name = name[:-7]
-    else:
-        name = f"{name}.decrypted"
+    name = name[:-7] if name.lower().endswith(".dynenc") else f"{name}.decrypted"
     return [Output(name, "application/octet-stream", plain)]
 
 
@@ -1351,10 +1346,8 @@ def _tool_pdf_metadata_remover(files: list[Uploaded], options: dict[str, Any]) -
     doc = _open_pdf(item.data)
     try:
         doc.set_metadata({})
-        try:
+        with suppress(Exception):
             doc.del_xml_metadata()
-        except Exception:  # noqa: BLE001
-            pass
         data = _pdf_bytes(doc)
     finally:
         doc.close()
@@ -1802,10 +1795,7 @@ def _business_inputs(kind: str) -> list[dict[str, Any]]:
     elif kind == "packing":
         inputs.append(_in("mode", "Mode", "select", "Packing slip", choices=["Packing slip", "Timesheet to invoice"]))
         inputs.append(_in("due_date", "Due date", "text", "", placeholder="YYYY-MM-DD"))
-    elif kind == "timesheet_invoice":
-        inputs.append(_in("due_date", "Due date", "text", "", placeholder="YYYY-MM-DD"))
-        inputs.append(_in("payment_terms", "Payment terms", "text", "Payment due within 30 days"))
-    elif kind == "invoice":
+    elif kind == "timesheet_invoice" or kind == "invoice":
         inputs.append(_in("due_date", "Due date", "text", "", placeholder="YYYY-MM-DD"))
         inputs.append(_in("payment_terms", "Payment terms", "text", "Payment due within 30 days"))
     inputs.append(_in("currency", "Currency", "select", "USD", choices=_CURRENCIES))
@@ -1977,7 +1967,7 @@ def run_tool(tool_id: str, files: list[Uploaded], options: dict[str, Any] | None
     except DynamismError:
         raise
     except Exception as exc:  # noqa: BLE001
-        raise _err(f"The tool failed: {type(exc).__name__}: {str(exc)[:200]}") from exc
+        raise _err(f"The tool failed: {type(exc).__name__}") from exc
     if not outputs:
         raise _err("The tool produced no output.")
     return {

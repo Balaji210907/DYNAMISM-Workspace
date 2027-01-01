@@ -635,7 +635,6 @@ def _citation_attach(ctx: SkillContext) -> dict[str, Any]:
     cited: list[str] = []
     missing: list[str] = []
     is_mind_map = "Deliverable definition: vis.mind_map" in (ctx.instruction or "")
-    is_flashcards = "Deliverable definition: vis.flashcards" in (ctx.instruction or "")
 
     def visit(value: Any) -> None:
         if isinstance(value, dict):
@@ -650,7 +649,7 @@ def _citation_attach(ctx: SkillContext) -> dict[str, Any]:
                     else:
                         invalid.append(identifier[:120])
                 if (
-                    (is_mind_map or is_flashcards)
+                    is_mind_map
                     and value.get("type") == "diagram"
                     and value.get("kind") in FACTUAL_KINDS
                     and not valid_ids

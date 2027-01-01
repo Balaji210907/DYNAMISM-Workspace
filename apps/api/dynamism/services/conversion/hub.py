@@ -16,10 +16,11 @@ import math
 import re
 import tempfile
 import zipfile
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Iterator
+from typing import Any
 
 from ...context import get_settings
 from ...errors import DynamismError, ErrorCode
@@ -105,7 +106,7 @@ def _zip_outputs(outputs: list[Output], filename: str) -> Output:
     used: set[str] = set()
     with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
         for item in outputs:
-            name = Path(item.filename).name or "output"
+            name = Path(item.filename.replace("\\", "/")).name.strip(". ") or "output"
             base, dot, suffix = name.rpartition(".")
             candidate = name
             counter = 2
@@ -239,7 +240,6 @@ def _flatten(image):
 
 
 def _save_image(image, fmt: str, *, quality: int = 85, sizes: list[int] | None = None) -> tuple[bytes, str, str]:
-    from PIL import Image
 
     fmt = (fmt or "png").strip().lower().replace("jpeg", "jpg")
     buffer = io.BytesIO()
@@ -801,7 +801,6 @@ def _tool_pdf_rotate_pages(files: list[Uploaded], options: dict[str, Any]) -> li
 
 def _tool_pdf_to_images(files: list[Uploaded], options: dict[str, Any]) -> list[Output]:
     _require(files, 1, 1)
-    import pymupdf
 
     dpi = _option_int(options, "dpi", 150) or 150
     dpi = max(48, min(300, dpi))
@@ -998,7 +997,7 @@ def _ocr_image(engine: Any, image) -> list[str]:
         return []
     lines: list[str] = []
     for entry in result:
-        if isinstance(entry, (list, tuple)) and len(entry) >= 2:
+        if isinstance(entry, list | tuple) and len(entry) >= 2:
             lines.append(str(entry[1]).strip())
     return [line for line in lines if line]
 
@@ -1122,22 +1121,34 @@ def _tool_markdown_to_pdf(files: list[Uploaded], options: dict[str, Any]) -> lis
     return [Output(f"{_stem(files[0].filename)}.pdf", "application/pdf", _render_pdf_from_content(content))]
 
 
+def _static_html_fragment(raw: str) -> str:
+    """Retain local text formatting without loading resources from a document or email."""
+    from bs4 import BeautifulSoup, Comment
+
+    soup = BeautifulSoup(raw, "lxml")
+    allowed = set(
+        "h1 h2 h3 h4 h5 h6 p br div span b strong i em u s hr small sub sup "
+        "ul ol li dl dt dd blockquote pre code table thead tbody tfoot tr th td caption".split()
+    )
+    for tag in soup(["head", "script", "style", "iframe", "object", "embed", "svg", "template"]):
+        tag.decompose()
+    for comment in soup.find_all(string=lambda value: isinstance(value, Comment)):
+        comment.extract()
+    for tag in soup.find_all(True):
+        if tag.name in allowed:
+            tag.attrs.clear()
+        else:
+            tag.unwrap()
+    return soup.decode_contents()
+
+
 def _tool_html_to_pdf(files: list[Uploaded], options: dict[str, Any]) -> list[Output]:
     _require(files, 1, 1)
-    from bs4 import BeautifulSoup
-
-    raw = _text(files[0].data)
-    try:
-        soup = BeautifulSoup(raw, "lxml")
-        for tag in soup(["script", "iframe", "object", "embed", "form", "link[rel=import]"]):
-            tag.decompose()
-        for tag in soup.find_all(True):
-            for attribute in list(tag.attrs):
-                if str(attribute).lower().startswith("on"):
-                    del tag.attrs[attribute]
-        safe_html = str(soup)
-    except Exception:  # noqa: BLE001
-        safe_html = raw
+    fragment = _static_html_fragment(_text(files[0].data))
+    safe_html = (
+        """<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" """
+        """content="default-src 'none'">""" + fragment
+    )
     pdf = _html_to_pdf(safe_html)
     return [Output(f"{_stem(files[0].filename)}.pdf", "application/pdf", pdf)]
 
@@ -1274,7 +1285,6 @@ def _tool_file_inspector(files: list[Uploaded], options: dict[str, Any]) -> list
         report["image"] = {"width": image.width, "height": image.height, "mode": image.mode, "format": image.format}
     except DynamismError:
         pass
-    lines = "\n".join(f"{key}: {value}" for key, value in report.items() if not isinstance(value, (dict, list)))
     report["text_preview"] = _text(data[:4000])[:1500]
     buffer = json.dumps(report, indent=2, ensure_ascii=False)
     return [Output(f"{_stem(files[0].filename)}-inspection.json", "application/json", buffer.encode("utf-8"))]
@@ -1354,18 +1364,9 @@ def _tool_duplicate_finder(files: list[Uploaded], options: dict[str, Any]) -> li
 
 
 def _email_to_outputs(*, headers: dict[str, str], body_text: str, body_html: str, attachments: list[tuple[str, bytes]]) -> list[Output]:
-    from bs4 import BeautifulSoup
-
     safe_body = ""
     if body_html:
-        soup = BeautifulSoup(body_html, "lxml")
-        for tag in soup(["script", "iframe", "object", "embed", "form"]):
-            tag.decompose()
-        for tag in soup.find_all(True):
-            for attribute in list(tag.attrs):
-                if str(attribute).lower().startswith("on"):
-                    del tag.attrs[attribute]
-        safe_body = str(soup)
+        safe_body = _static_html_fragment(body_html)
     elif body_text:
         safe_body = "<pre>" + html_lib.escape(body_text) + "</pre>"
     esc = html_lib.escape
@@ -1775,7 +1776,7 @@ def run_tool(tool_id: str, files: list[Uploaded], options: dict[str, Any] | None
     except DynamismError:
         raise
     except Exception as exc:  # noqa: BLE001
-        raise _err(f"The conversion failed: {type(exc).__name__}: {str(exc)[:200]}") from exc
+        raise _err(f"The conversion failed: {type(exc).__name__}") from exc
     if not outputs:
         raise _err("The conversion produced no output.")
     return {

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
+from typing import Any
 
 from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile, status
 from pydantic import BaseModel, Field
@@ -76,23 +78,21 @@ def list_conversions(
     }
 
 
-@router.get("/hub")
-def conversion_hub_catalog(enforcer: PolicyEnforcer = Depends(policy)) -> dict[str, object]:
-    enforcer.enforce(Action.FILE_READ)
-    return hub.catalog_payload()
-
-
-@router.post("/hub/{tool_id}")
-async def run_conversion_hub_tool(
+def _run_conversion_tool(
+    run: Callable[[str, list[hub.Uploaded], dict[str, Any]], dict[str, Any]],
     tool_id: str,
-    files: list[UploadFile] | None = File(default=None),
-    options: str = Form(default="{}"),
-    enforcer: PolicyEnforcer = Depends(policy),
-) -> dict[str, object]:
-    enforcer.enforce(Action.FILE_WRITE)
+    files: list[UploadFile] | None,
+    options: str,
+) -> dict[str, Any]:
+    # FastAPI dispatches synchronous endpoints to the thread pool. Limit reads
+    # from spooled files before copying their contents into conversion buffers.
+    if len(files or []) > hub.MAX_FILES:
+        raise DynamismError(
+            ErrorCode.VALIDATION_FAILED, 422, "Too many files", f"Select at most {hub.MAX_FILES} files."
+        )
     try:
         parsed_options = json.loads(options or "{}")
-    except ValueError as exc:
+    except (ValueError, RecursionError) as exc:
         raise DynamismError(
             ErrorCode.VALIDATION_FAILED, 422, "Invalid options", "The tool options must be a JSON object."
         ) from exc
@@ -101,9 +101,33 @@ async def run_conversion_hub_tool(
             ErrorCode.VALIDATION_FAILED, 422, "Invalid options", "The tool options must be a JSON object."
         )
     uploaded: list[hub.Uploaded] = []
+    remaining = hub.MAX_TOTAL_BYTES
     for item in files or []:
-        uploaded.append(hub.Uploaded(filename=item.filename or "file", data=await item.read()))
-    return hub.run_tool(tool_id, uploaded, parsed_options)
+        if item.size is not None and item.size > remaining:
+            raise DynamismError(ErrorCode.FILE_TOO_LARGE, 413, "Too large", "Upload limit exceeded.")
+        data = item.file.read(remaining + 1)
+        if len(data) > remaining:
+            raise DynamismError(ErrorCode.FILE_TOO_LARGE, 413, "Too large", "Upload limit exceeded.")
+        remaining -= len(data)
+        uploaded.append(hub.Uploaded(filename=item.filename or "file", data=data))
+    return run(tool_id, uploaded, parsed_options)
+
+
+@router.get("/hub")
+def conversion_hub_catalog(enforcer: PolicyEnforcer = Depends(policy)) -> dict[str, object]:
+    enforcer.enforce(Action.FILE_READ)
+    return hub.catalog_payload()
+
+
+@router.post("/hub/{tool_id}")
+def run_conversion_hub_tool(
+    tool_id: str,
+    files: list[UploadFile] | None = File(default=None),
+    options: str = Form(default="{}"),
+    enforcer: PolicyEnforcer = Depends(policy),
+) -> dict[str, object]:
+    enforcer.enforce(Action.FILE_WRITE)
+    return _run_conversion_tool(hub.run_tool, tool_id, files, options)
 
 
 @router.get("/toolkit")
@@ -113,27 +137,14 @@ def toolkit_catalog(enforcer: PolicyEnforcer = Depends(policy)) -> dict[str, obj
 
 
 @router.post("/toolkit/{tool_id}")
-async def run_toolkit_tool(
+def run_toolkit_tool(
     tool_id: str,
     files: list[UploadFile] | None = File(default=None),
     options: str = Form(default="{}"),
     enforcer: PolicyEnforcer = Depends(policy),
 ) -> dict[str, object]:
     enforcer.enforce(Action.FILE_WRITE)
-    try:
-        parsed_options = json.loads(options or "{}")
-    except ValueError as exc:
-        raise DynamismError(
-            ErrorCode.VALIDATION_FAILED, 422, "Invalid options", "The tool options must be a JSON object."
-        ) from exc
-    if not isinstance(parsed_options, dict):
-        raise DynamismError(
-            ErrorCode.VALIDATION_FAILED, 422, "Invalid options", "The tool options must be a JSON object."
-        )
-    uploaded: list[hub.Uploaded] = []
-    for item in files or []:
-        uploaded.append(hub.Uploaded(filename=item.filename or "file", data=await item.read()))
-    return toolkit.run_tool(tool_id, uploaded, parsed_options)
+    return _run_conversion_tool(toolkit.run_tool, tool_id, files, options)
 
 
 @router.get("/everyday")
@@ -143,27 +154,14 @@ def everyday_catalog(enforcer: PolicyEnforcer = Depends(policy)) -> dict[str, ob
 
 
 @router.post("/everyday/{tool_id}")
-async def run_everyday_tool(
+def run_everyday_tool(
     tool_id: str,
     files: list[UploadFile] | None = File(default=None),
     options: str = Form(default="{}"),
     enforcer: PolicyEnforcer = Depends(policy),
 ) -> dict[str, object]:
     enforcer.enforce(Action.FILE_WRITE)
-    try:
-        parsed_options = json.loads(options or "{}")
-    except ValueError as exc:
-        raise DynamismError(
-            ErrorCode.VALIDATION_FAILED, 422, "Invalid options", "The tool options must be a JSON object."
-        ) from exc
-    if not isinstance(parsed_options, dict):
-        raise DynamismError(
-            ErrorCode.VALIDATION_FAILED, 422, "Invalid options", "The tool options must be a JSON object."
-        )
-    uploaded: list[hub.Uploaded] = []
-    for item in files or []:
-        uploaded.append(hub.Uploaded(filename=item.filename or "file", data=await item.read()))
-    return everyday.run_tool(tool_id, uploaded, parsed_options)
+    return _run_conversion_tool(everyday.run_tool, tool_id, files, options)
 
 
 @router.get("/{conversion_id}")
