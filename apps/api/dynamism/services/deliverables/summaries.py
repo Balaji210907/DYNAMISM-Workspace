@@ -24,6 +24,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -365,26 +366,27 @@ def _clip_text(val: str, limit: int = 240) -> str:
     return clean[: limit - 1].rstrip() + "…"
 
 
-def _section_text_items(sec: SummarySectionData, max_bullets: int = 6) -> str:
+def _section_text_items(sec: SummarySectionData) -> str:
+    """Only decorative callouts may abbreviate. Render the complete section body."""
     parts: list[str] = []
-    for p in sec.paragraphs[:3]:
+    for p in sec.paragraphs:
         parts.append(f'<p class="body-p">{_esc(p)}</p>')
     if sec.bullets:
         parts.append('<ul class="bullet-list">')
-        for b in sec.bullets[:max_bullets]:
+        for b in sec.bullets:
             parts.append(f"<li>{_esc(b)}</li>")
         parts.append("</ul>")
     if sec.metrics:
         parts.append('<div class="kv-grid">')
-        for k, v in sec.metrics[:6]:
+        for k, v in sec.metrics:
             parts.append(f'<div class="kv-item"><span class="kv-k">{_esc(k)}</span><span class="kv-v">{_esc(v)}</span></div>')
         parts.append("</div>")
-    for cols, rows in sec.tables[:1]:
+    for cols, rows in sec.tables:
         parts.append('<table class="data-tbl"><thead><tr>')
         for c in cols:
             parts.append(f"<th>{_esc(c)}</th>")
         parts.append("</tr></thead><tbody>")
-        for r in rows[:8]:
+        for r in rows:
             parts.append("<tr>" + "".join(f"<td>{_esc(c)}</td>" for c in r[: len(cols)]) + "</tr>")
         parts.append("</tbody></table>")
     return "".join(parts) or '<p class="body-p muted">—</p>'
@@ -823,6 +825,9 @@ def _find_chromium_binary() -> str | None:
         r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
         r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
         r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+        "/Applications/Chromium.app/Contents/MacOS/Chromium",
         "/usr/bin/google-chrome",
         "/usr/bin/chromium",
         "/usr/bin/chromium-browser",
@@ -849,7 +854,16 @@ def render_html_to_pdf_bytes(html_text: str) -> bytes | None:
             browser,
             "--headless=new",
             "--disable-gpu",
-            "--no-sandbox",
+            # Templates embed their assets. Never fetch fonts, models or remote
+            # content for a local PDF, including browser background services.
+            "--no-first-run",
+            "--no-default-browser-check",
+            "--disable-background-networking",
+            "--disable-component-update",
+            "--disable-sync",
+            "--disable-quic",
+            "--proxy-server=http://127.0.0.1:9",
+            "--host-resolver-rules=MAP * ~NOTFOUND",
             "--disable-extensions",
             "--no-pdf-header-footer",
             f"--user-data-dir={user_data_dir}",
@@ -859,7 +873,7 @@ def render_html_to_pdf_bytes(html_text: str) -> bytes | None:
         run_kwargs: dict[str, object] = {}
         if os.name == "nt":
             run_kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-        subprocess.run(
+        result = subprocess.run(
             cmd,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
@@ -868,8 +882,18 @@ def render_html_to_pdf_bytes(html_text: str) -> bytes | None:
             check=False,
             **run_kwargs,
         )
-        if pdf_path.is_file() and pdf_path.stat().st_size > 200:
-            return pdf_path.read_bytes()
+        # Edge can hand printing to a child and exit before that child flushes
+        # the PDF. Never accept a partial file or clean up the profile early.
+        if result.returncode == 0:
+            deadline = time.monotonic() + 8
+            while time.monotonic() < deadline:
+                try:
+                    data = pdf_path.read_bytes()
+                except (FileNotFoundError, PermissionError):
+                    data = b""
+                if data.startswith(b"%PDF-") and data.rstrip().endswith(b"%%EOF"):
+                    return data
+                time.sleep(0.1)
     except Exception:
         return None
     finally:

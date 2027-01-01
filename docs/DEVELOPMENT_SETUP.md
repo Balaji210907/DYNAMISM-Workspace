@@ -1,4 +1,6 @@
-# Native Windows installation
+# Native installation
+
+## Windows 11
 
 Use Windows 11 x64 and a writable local checkout. Spaces are supported. Use a short parent path to keep Python packages under Windows path limits. Check Git, 64-bit Python 3.12, Node 20 or newer (24 tested), npm and [Ollama](https://ollama.com/download/windows) with the commands below. Install missing prerequisites from their publishers. Start Ollama before setup.
 
@@ -16,6 +18,18 @@ The Windows installer creates two isolated environments. [Application pins](../a
 The legacy rebuild switches `-SkipModels` and `-SkipOllama` prevent downloads for the corresponding runtimes. Their required weights must already be present and pass validation.
 
 Setup restores the npm lock, builds Next.js, verifies the model files, starts the gateway, starts the API and waits for SQLite migrations, then starts the worker and web server. FFmpeg and ffprobe on PATH are reused. If missing, a SHA-256 checked [Windows essentials build](https://www.gyan.dev/ffmpeg/builds/) is extracted under .run/tools. This is a local dependency, excluded from the source tree. Ollama is externally managed and is never stopped by these scripts.
+
+## Ubuntu and macOS
+
+The [shared Python bootstrap](../scripts/native.py) drives both [PowerShell](../scripts/setup.ps1) and [Bash](../scripts/setup.sh). The two pinned requirements files are reused on all full-stack targets. Despite the historical Windows filename, the application lock pins Python package versions. Pip chooses the native wheels. Linux uses the PyTorch CPU index by default to avoid the extra CUDA libraries. An NVIDIA host may opt in with `--cuda128`. Apple Silicon uses CPU libraries and Ollama's native device selection. Do not assume every model uses Metal.
+
+- On Ubuntu 24.04 install `sudo apt install git python3.12 python3.12-venv python3-pip ffmpeg libgl1 libglib2.0-0t64 libgomp1 fonts-dejavu-core fonts-noto-core`. Use `libglib2.0-0` on 22.04. On another LTS release, obtain Python 3.12 with pip and venv from a trusted distribution if absent in apt. Use an isolated interpreter and keep the system Python intact.
+- On Apple Silicon install native Python 3.12, Node 24, FFmpeg and Ollama. With Homebrew already installed, `brew install python@3.12 node@24 ffmpeg` supplies the first three. Add the Node 24 bin directory shown by Homebrew to PATH. Verify `uname -m` and `python3.12 -c "import platform; print(platform.machine())"` both show `arm64`. The OpenCV pin requires macOS 15 or newer. Intel macOS lacks matching wheels for four native dependencies and cannot run the full installation.
+- Install a local Chromium-based browser for designed PDFs and fonts for the languages you use. For multilingual video, provide Noto Sans Devanagari and Noto Sans Tamil TTFs in a supported system font directory or `~/Library/Fonts`. Install Node 24 LTS and npm if absent and start Ollama before preflight.
+
+From the repository root run `bash scripts/setup.sh --preflight` and `bash scripts/setup.sh`. The default installs all model features. `--skip-models` and `--skip-ollama` require the corresponding files and tags to be present and verified. `--dependencies-only` is for CI without model provisioning, live inference or server startup. Use `bash scripts/status.sh` to inspect a running stack and `bash scripts/stop.sh` before applying updates. Bash start, doctor and migration commands use the same runtime manager as Windows.
+
+To recover an interrupted install, address the logged error, check free space and retry the same command. A healthy running stack is left in place. Stop it first to reinstall or change device mode. Setup never replaces a mismatched model file. Move an incorrect copy aside only after checking the expected digest. Keep at least 25 GB free for a fresh CPU installation and more for caches, uploads or CUDA. The measured host is a reference, not a proven hardware minimum.
 
 ## Configuration
 
@@ -47,3 +61,11 @@ The web API address is embedded during the build. API documentation is available
 Wait for jobs to finish and stop the checkout before updating, rebuilding or running the tests. Copy the whole stopped data directory to protected storage, preserving SQLite sidecars and blobs together. Record the current commit. Apply pending migrations with [migrate.ps1](../scripts/migrate.ps1) or allow startup to apply them. Do not point a test checkout at a production database. On failure, retain the failed state and verify the backup in a separate directory before switching back to the prior commit.
 
 For a dependency-only verification environment, use the exact package and test commands in the [CI workflow](../.github/workflows/verify.yml) inside a Python 3.12 virtual environment. This omits model installation and cannot certify full setup. Full local testing requires both environments, models, ffmpeg and ffprobe.
+
+## Browser-free PDF export
+
+For an installed stack with local weights, set the environment variable DYNAMISM_LOCAL_PDF_ONLY to 1 **in the shell before starting the API and worker**. Use `$env:DYNAMISM_LOCAL_PDF_ONLY='1'` in PowerShell or `export DYNAMISM_LOCAL_PDF_ONLY=1` in Bash. Restart existing services to apply a change.
+
+This optional mode uses the built-in text PDF renderer without starting Edge or Chromium. It trades designed summary layouts for a simple local layout. If the text cannot be encoded in Latin-1, the renderer reports an error to protect the content. Use DOCX or HTML where available for multilingual work. Unset the variable and restart for the normal designed and Indic PDF layouts. Headless browsers may initiate background network traffic independently of the application.
+
+This setting covers PDF rendering only. Pause Git synchronization or start the watcher with its own offline flag, avoid URL sources and prepare model weights before disconnecting external networking. Keep loopback available.

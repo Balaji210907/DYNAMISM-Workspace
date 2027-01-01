@@ -1,0 +1,59 @@
+name: Native model acceptance
+on:
+  workflow_dispatch:
+  push:
+    branches: [fix/evidence-consistency]
+
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    if: >-
+      github.actor == github.repository_owner &&
+      (github.event_name == 'workflow_dispatch' ||
+       contains(github.event.head_commit.message, '[native-acceptance]'))
+    name: Offline inference on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(contains(github.event.head_commit.message, '[macos-only]') && '["macos-15"]' || '["ubuntu-24.04","macos-15"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      PIP_NO_CACHE_DIR: '1'
+      NEXT_TELEMETRY_DISABLED: '1'
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      HOMEBREW_NO_ANALYTICS: '1'
+      HF_HUB_DISABLE_XET: '1'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      HF_HUB_DISABLE_PROGRESS_BARS: '1'
+      HF_HUB_DOWNLOAD_TIMEOUT: '180'
+      HF_HUB_ETAG_TIMEOUT: '60'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install native dependencies in the disposable runner
+        run: |
+          if ! command -v ffmpeg || ! command -v ffprobe; then
+            if [[ "$RUNNER_OS" == "Linux" ]]; then
+              sudo apt-get update -qq
+              sudo apt-get install -y --no-install-recommends ffmpeg
+            else
+              brew install ffmpeg
+            fi
+          fi
+          bash scripts/setup.sh --dependencies-only
+          .venv/bin/python -m pytest -q tests/integration/test_native_startup.py -k managed_runtime_identity
+      - name: Provision pinned assets once and test without external connections
+        env:
+          ACCEPTANCE_RUNNER: ${{ runner.environment }}
+        run: bash scripts/accept_native.sh

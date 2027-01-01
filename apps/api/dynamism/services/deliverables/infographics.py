@@ -134,6 +134,8 @@ def _rgb_to_hex(rgb: tuple[int, int, int]) -> str:
 
 # --------------------------------------------------------------------------- Typography
 _FONT_DIRS = [
+    Path("/System/Library/Fonts/Supplemental"),
+    Path.home() / "Library/Fonts",
     Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts",
     Path("/usr/share/fonts/truetype/dejavu"),
     Path("/usr/share/fonts/truetype/liberation"),
@@ -168,17 +170,17 @@ def get_pil_font(role: str, size_px: int):
                 return f
             except Exception:
                 pass
-        path = _find_font("AGENCYB.TTF", "impact.ttf", "segoeuib.ttf", "DejaVuSans-Bold.ttf")
+        path = _find_font("AGENCYB.TTF", "impact.ttf", "segoeuib.ttf", "DejaVuSans-Bold.ttf", "Arial Bold.ttf")
     elif role == "heading":
-        path = _find_font("segoeuib.ttf", "Candarab.ttf", "trebucbd.ttf", "bahnschrift.ttf", "DejaVuSans-Bold.ttf")
+        path = _find_font("segoeuib.ttf", "Candarab.ttf", "trebucbd.ttf", "bahnschrift.ttf", "DejaVuSans-Bold.ttf", "Arial Bold.ttf")
     elif role == "serif_italic":
-        path = _find_font("georgiai.ttf", "segoeuii.ttf", "DejaVuSerif-Italic.ttf")
+        path = _find_font("georgiai.ttf", "segoeuii.ttf", "DejaVuSerif-Italic.ttf", "Times New Roman Italic.ttf")
     elif role == "serif_bold":
-        path = _find_font("georgiab.ttf", "cambriab.ttf", "segoeuib.ttf", "DejaVuSerif-Bold.ttf")
+        path = _find_font("georgiab.ttf", "cambriab.ttf", "segoeuib.ttf", "DejaVuSerif-Bold.ttf", "Times New Roman Bold.ttf")
     elif role == "mono":
-        path = _find_font("consolab.ttf", "consola.ttf", "DejaVuSansMono-Bold.ttf", "DejaVuSansMono.ttf")
+        path = _find_font("consolab.ttf", "consola.ttf", "DejaVuSansMono-Bold.ttf", "DejaVuSansMono.ttf", "Courier New.ttf")
     else:
-        path = _find_font("segoeui.ttf", "segoeuisl.ttf", "Candara.ttf", "trebuc.ttf", "DejaVuSans.ttf")
+        path = _find_font("segoeui.ttf", "segoeuisl.ttf", "Candara.ttf", "trebuc.ttf", "DejaVuSans.ttf", "Arial.ttf")
 
     if path:
         try:

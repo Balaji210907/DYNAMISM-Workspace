@@ -1,4 +1,13 @@
 {
+  "platforms": {
+    "python": "3.12",
+    "windows-x64": "reference host",
+    "ubuntu-x64": "wheel metadata checked, native inference pending",
+    "macos-arm64": "macOS 15+, wheel metadata checked, native inference pending",
+    "macos-x64": "full stack blocked by missing pinned native wheels",
+    "acceleration": "CPU default, NVIDIA CUDA 12.8 opt-in. Ollama selects its own native device.",
+    "scope": "Applies to all listed models together. Per-entry memory values are estimates."
+  },
   "integrity": "files map to [bytes, sha256]. Ollama revisions are manifest digests. Full setup includes all entries.",
   "models": [
     {
@@ -302,8 +311,8 @@
       "memory": "CPU, exact minimum unmeasured",
       "readiness": "synthesize en",
       "folder": "tts/kokoro-int8-multi-lang-v1_0",
-      "installed_bytes": 189880321,
-      "download_bytes": 132353410,
+      "installed_bytes": 189940524,
+      "download_bytes": 132371493,
       "files": {
         "date-zh.fst": [
           59154,
@@ -1778,16 +1787,16 @@
           "7daaab53a181be9885b853a8582bf1838186317e5dadacbcef9c426d6fa0da14"
         ],
         "lexicon-zh.txt": [
-          2365182,
-          "902bc2d20ac7c449c5ecbbbb23c89d12119c03ed5b8ed27f114f0260c9e35229"
+          2367843,
+          "5d099518aaa253253f4d65ea4a7d09cda204102fa2a44f929babc2ec3da3725c"
         ],
         "LICENSE": [
           11358,
           "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
         ],
         "model.int8.onnx": [
-          114202993,
-          "75635ea3b85a32d00094dcdd61a258aba87c160f7c264c304a7b3ae9d734195e"
+          114260535,
+          "6bd8278f9da7ef00b4efba1478b05a8d284187dc3de441685ffe23e96c13ec61"
         ],
         "number-zh.fst": [
           64482,
@@ -1805,7 +1814,18 @@
           28200960,
           "1c5a5b983d3d50d8586d437a51f3faa2da7919ce76a013c081e65671a3447c29"
         ]
-      }
+      },
+      "legacy_files": {
+        "model.int8.onnx": [
+          114202993,
+          "75635ea3b85a32d00094dcdd61a258aba87c160f7c264c304a7b3ae9d734195e"
+        ],
+        "lexicon-zh.txt": [
+          2365182,
+          "902bc2d20ac7c449c5ecbbbb23c89d12119c03ed5b8ed27f114f0260c9e35229"
+        ]
+      },
+      "archive_sha256": "986f8279096a8feeba7debbb229c9d878cb52caed46ad53279b2a0557bf121d7"
     },
     {
       "id": "sulabhkatiyar/indic-tiny-tts-hindi",

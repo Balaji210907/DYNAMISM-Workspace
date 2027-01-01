@@ -16,10 +16,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ...db.ces_models import CesContradiction, Claim, ClaimEvidence, EvidenceRecord
+from ..deliverables.content import FACTUAL_KINDS, NUMERIC_TOKEN, _iter_block_texts, _number_supported
 
-POLICY_VERSION = "10.0.0"
-FACTUAL_KINDS = {"direct_observation", "source_derived_claim"}
-NUMERIC_TOKEN = re.compile(r"\d+(?:[.,]\d+)*%?")
+POLICY_VERSION = "10.0.1"
 WORD = re.compile(r"[A-Za-z0-9]{2,}")
 
 SUPPORTED = "supported"
@@ -81,34 +80,6 @@ class VerificationResult:
         }
 
 
-def _block_texts(block: dict[str, Any]) -> list[str]:
-    kind = block.get("type")
-    texts: list[str] = []
-    if kind in {"paragraph", "quote", "code"}:
-        texts.append(str(block.get("text") or ""))
-    elif kind in {"list", "checklist", "steps"}:
-        for item in block.get("items") or []:
-            if isinstance(item, dict):
-                texts.append(str(item.get("text") or item.get("value") or ""))
-            else:
-                texts.append(str(item))
-    elif kind == "table":
-        for row in block.get("rows") or []:
-            if isinstance(row, list):
-                texts.extend(str(cell) for cell in row)
-    elif kind in {"key_values", "metrics"}:
-        for item in block.get("items") or []:
-            if isinstance(item, dict):
-                texts.extend(str(value) for value in item.values())
-    elif kind == "timeline":
-        for event in block.get("events") or []:
-            if isinstance(event, dict):
-                texts.extend(str(event.get("label") or ""))
-    elif kind == "chart":
-        texts.extend(str(label) for label in (block.get("labels") or []))
-    return [text for text in texts if text.strip()]
-
-
 def _normalise(text: str) -> str:
     return re.sub(r"\s+", " ", text or "").strip().lower()
 
@@ -141,12 +112,19 @@ def _token_overlap(claim: str, evidence: str) -> float:
     return len(claim_tokens & evidence_tokens) / len(claim_tokens)
 
 
+def _matches_statement(text: str, source: str) -> bool:
+    """A fragment inside a denial or a longer phrase cannot confirm a claim."""
+    claim = _normalise(text).rstrip(".!?")
+    if not claim:
+        return False
+    return any(
+        claim == _normalise(sentence).rstrip(".!?")
+        for sentence in [source, *re.split(r"(?<=[.!?])\s+|\n+", source)]
+    )
+
+
 def _numbers_supported(text: str, evidence_text: str) -> bool:
-    for token in NUMERIC_TOKEN.findall(text):
-        variants = {token, token.replace(",", ""), token.replace("%", "")}
-        if not any(variant and variant.casefold() in evidence_text.casefold() for variant in variants):
-            return False
-    return True
+    return all(_number_supported(token, evidence_text) for token in NUMERIC_TOKEN.findall(text))
 
 
 def _iter_blocks(content: dict[str, Any]):
@@ -235,7 +213,8 @@ def verify_content(
         kind = str(block.get("kind") or "")
         raw_ids = block.get("evidence_ids")
         evidence_ids = [str(item) for item in raw_ids] if isinstance(raw_ids, list) else []
-        text = " ".join(_block_texts(block))
+        texts = _iter_block_texts(block)
+        text = " ".join(texts)
         factual = kind in FACTUAL_KINDS
         if not factual and not NUMERIC_TOKEN.search(text):
             continue
@@ -264,14 +243,14 @@ def verify_content(
             )
             counts[CONTRADICTED] = counts.get(CONTRADICTED, 0) + 1
             continue
-        if not _numbers_supported(text, evidence_text):
+        if not all(_numbers_supported(part, evidence_text) for part in texts):
             checks.append(
                 ClaimCheck(section_id, index, UNSUPPORTED, "a number in the block does not appear in the cited evidence", evidence_ids)
             )
             counts[UNSUPPORTED] = counts.get(UNSUPPORTED, 0) + 1
             continue
         overlap = _token_overlap(text, evidence_text)
-        if _normalise(text) and _normalise(text) in _normalise(evidence_text):
+        if any(_matches_statement(text, row.text or "") for row in resolved if row is not None):
             status = SUPPORTED
             reason = "the block text appears in the cited evidence"
         elif overlap >= 0.35:
@@ -292,7 +271,7 @@ def verify_content(
     elif counts.get(CONTRADICTED):
         status = "CONTRADICTED"
         notes = ["At least one factual block is contradicted or points at conflicting evidence."]
-    elif counts.get(UNSUPPORTED) or counts.get(REQUIRES_REVIEW):
+    elif counts.get(UNSUPPORTED) or counts.get(REQUIRES_REVIEW) or counts.get(UNVERIFIABLE):
         status = "UNSUPPORTED"
         notes = ["At least one factual block is unsupported or needs human review."]
     elif counts.get(PARTIALLY_SUPPORTED):
@@ -307,9 +286,9 @@ def verify_content(
         counts=counts,
         claims=checks,
         checks={
-            "evidence_references": "passed" if not counts.get(UNSUPPORTED) else "review",
+            "evidence_references": "passed" if not (counts.get(UNSUPPORTED) or counts.get(UNVERIFIABLE)) else "review",
             "contradictions": "failed" if counts.get(CONTRADICTED) else "passed",
-            "numbers": "review" if counts.get(UNSUPPORTED) else "passed",
+            "numbers": "review" if counts.get(UNSUPPORTED) or counts.get(UNVERIFIABLE) else "passed",
         },
         evidence_available=bool(evidence_rows),
         notes=notes,

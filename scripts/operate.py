@@ -19,13 +19,12 @@ import zipfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from restore_models import OLLAMA, prepare, tags
+from native import NPM, PADDLE, PY, WIN, preflight
+from restore_models import prepare
 
 ROOT = Path(__file__).resolve().parents[1]
 RUN = ROOT / ".run"
 WEB = ROOT / "apps/web"
-PY = ROOT / ".venv/Scripts/python.exe"
-PADDLE = ROOT / ".venv-paddle/Scripts/python.exe"
 STATE = RUN / "services.json"
 DOT = ROOT / ".env"
 TOOLS = RUN / "tools"
@@ -50,38 +49,6 @@ def run(*args, cwd=ROOT):
     sp.run(args, check=True, cwd=cwd)
 
 
-def preflight():
-    require(
-        os.name == "nt" and sys.version_info[:2] == (3, 12) and sys.maxsize > 2**32,
-        "Use Windows with 64-bit Python 3.12.",
-    )
-    for exe in ("git", "node", "npm.cmd", "ollama"):
-        require(shutil.which(exe), f"Missing {exe}. See docs/DEVELOPMENT_SETUP.md")
-    node = sp.check_output(["node", "--version"], text=True).strip()
-    require(int(node[1:].split(".")[0]) >= 20, "Install Node 20 or later. Tested on 24.")
-    free = shutil.disk_usage(ROOT).free
-    print(f"Python {sys.version.split()[0]}, Node {node}, free disk {free / 1e9:.1f} GB")
-    require(free > (1 if PY.exists() else 8) * 10**9, "Insufficient working space for dependencies")
-    require(
-        all(
-            Path(f).is_file()
-            for f in (
-                ".env.example",
-                "apps/web/package-lock.json",
-                "models/install.json",
-                "models/registry.yaml",
-                "apps/api/requirements-windows.lock",
-                "apps/api/requirements-paddle.lock",
-            )
-        ),
-        "Incomplete checkout",
-    )
-    try:
-        print("Local Ollama:", list(tags()))
-    except OSError as exc:
-        raise RuntimeError(f"Start Ollama on {OLLAMA} first") from exc
-
-
 def config(create=False):
     from dotenv import dotenv_values
 
@@ -100,7 +67,7 @@ def config(create=False):
                 template = re.sub(rf"(?m)^{key}=.*$", lambda _, key=key: f"{key}={os.environ[key]}", template)
         for role in ("ADMIN", "AUTHOR", "REVIEWER"):
             template += f"\nDYNAMISM_{role}_DEFAULT_PASSWORD={secrets.token_urlsafe(24)}"
-        with DOT.open("x", encoding="utf8") as stream:
+        with open(DOT, "x", encoding="utf8", opener=lambda path, flags: os.open(path, flags, 0o600)) as stream:
             stream.write(template + "\n")
         print("Created .env with unique initial passwords. Keep it private.")
     require(DOT.exists(), "Run scripts/setup.ps1 to create .env")
@@ -125,6 +92,8 @@ def config(create=False):
     )
     require(len({web, gateway, cfg.api_port}) == 3, "Choose distinct application ports")
     require(cfg.effective_database_url.startswith("sqlite:///"), "This deployment uses SQLite")
+    if create:
+        Path(cfg.effective_database_url[10:]).resolve().parent.mkdir(parents=True, exist_ok=True)
     os.environ.update(
         DYNAMISM_DATA_DIR=str(cfg.data_dir.resolve()),
         DYNAMISM_DATABASE_URL=cfg.effective_database_url,
@@ -156,7 +125,7 @@ def check_free(cfg):
 
 
 def media(install=False):
-    if install and not all(shutil.which(e) for e in ("ffmpeg", "ffprobe")):
+    if WIN and install and not all(shutil.which(e) for e in ("ffmpeg", "ffprobe")):
         url = "https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-9.1-essentials_build.zip"
         expected = "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd"
         TOOLS.mkdir(exist_ok=True)
@@ -196,12 +165,31 @@ def check_deps():
 
 
 def build():
-    run("npm.cmd", "run", "build", cwd=WEB)
+    run(NPM, "run", "build", cwd=WEB)
     (RUN / "api-base").write_text(os.environ["NEXT_PUBLIC_API_BASE_URL"])
 
 
 def records():
     return json.loads(STATE.read_text()) if STATE.exists() else {}
+
+
+def _posix_identity(proc, cmd, web, marker):
+    """Verify an isolated session even when the runtime rewrites its process title."""
+    import psutil
+
+    if os.getsid(proc.pid) != proc.pid:
+        return False
+    binary = shutil.which("node") if web else psutil.Process().exe()
+    if not binary or not os.path.samefile(proc.exe(), binary):
+        return False
+    actual = proc.cmdline()
+    # The macOS framework launcher can change argv[0]. Next sets process.title
+    # after startup, replacing the entire argument vector on Linux.
+    if actual and actual[1:] == cmd[1:]:
+        return True
+    if web and actual and actual[0].startswith("next-server"):
+        return True
+    return bool(marker and proc.environ().get("DYNAMISM_SERVICE_ID") == marker)
 
 
 def owned(row):
@@ -218,10 +206,14 @@ def owned(row):
     require(local or web, "Process record does not belong to this checkout")
     try:
         p = psutil.Process(row["pid"])
-        if p.create_time() == row["created"] and p.cmdline() == row["cmd"] and p.cwd() == row["cwd"]:
+        if p.create_time() != row["created"] or p.cwd() != row["cwd"]:
+            return None
+        if WIN:
+            return p if p.cmdline() == cmd else None
+        if _posix_identity(p, cmd, web, row.get("marker")):
             return p
-    except psutil.NoSuchProcess:
-        pass
+    except (psutil.NoSuchProcess, psutil.AccessDenied, OSError):
+        return None
     return None
 
 
@@ -246,19 +238,23 @@ def stop():
 def launch(name, args, cwd=ROOT):
     import psutil
 
+    marker = secrets.token_hex(16)
     with (RUN / f"{name}.log").open("ab") as stream:
         child = sp.Popen(
             args,
             cwd=cwd,
+            env={**os.environ, "DYNAMISM_SERVICE_ID": marker},
             stdin=sp.DEVNULL,
             stdout=stream,
             stderr=sp.STDOUT,
-            creationflags=sp.CREATE_NO_WINDOW | sp.CREATE_NEW_PROCESS_GROUP,
+            **({"creationflags": sp.CREATE_NO_WINDOW | sp.CREATE_NEW_PROCESS_GROUP} if WIN else {"start_new_session": True}),
         )
     p = psutil.Process(child.pid)
     rows = records()
-    rows[name] = dict(pid=p.pid, created=p.create_time(), cmd=p.cmdline(), cwd=p.cwd())
-    STATE.write_text(json.dumps(rows))
+    rows[name] = dict(pid=p.pid, created=p.create_time(), cmd=list(map(str, args)), cwd=str(cwd), marker=marker)
+    pending = STATE.with_suffix(".tmp")
+    pending.write_text(json.dumps(rows))
+    pending.replace(STATE)
     print(f"Started {name} (PID {p.pid})", flush=True)
 
 
@@ -279,11 +275,26 @@ def wait_for(url, expected, seconds=100):
     raise RuntimeError(f"{url} failed readiness ({error}). Inspect .run logs.")
 
 
+def wait_for_owned(row, seconds):
+    """A macOS framework launcher can still be replacing itself immediately after Popen."""
+    import psutil
+
+    end = time.monotonic() + seconds
+    while True:
+        proc = owned(row)
+        if proc is not None or time.monotonic() >= end or not psutil.pid_exists(row["pid"]):
+            return proc
+        time.sleep(0.1)
+
+
 def health(cfg, seconds=12):
     base = os.environ["NEXT_PUBLIC_API_BASE_URL"]
     rows = records()
     for name in ("gateway", "api", "worker", "web"):
-        require(name in rows and owned(rows[name]), f"{name} down or unverified. Inspect .run/{name}.log")
+        require(
+            name in rows and wait_for_owned(rows[name], min(8, seconds)) is not None,
+            f"{name} down or unverified. Inspect .run/{name}.log",
+        )
     wait_for(
         cfg.gateway_url + "/health",
         lambda r: r.json()["status"] == "ok"
@@ -364,7 +375,8 @@ def main(action):
         stop()
         return
     os.environ.setdefault("OMP_NUM_THREADS", "4")
-    preflight()
+    if action not in ("migrate", "ensure-stopped"):
+        preflight()
     if action == "preflight":
         if STATE.exists() and PY.exists():
             run(PY, "scripts/operate.py", "ensure-stopped")
@@ -417,7 +429,10 @@ def main(action):
             print("Migration revision:", db.execute("select version_num from alembic_version").fetchone())
         return
     require(action in ("setup", "start"), "Unknown command")
-    require(not running, "This checkout is running. Stop it before setup or start.")
+    if running and action == "start" and "--build" not in sys.argv:
+        health(cfg)
+        return
+    require(not running, "This checkout is running. Stop it before setup or a rebuild.")
     check_free(cfg)
     STATE.unlink(missing_ok=True)
     if action == "setup":
@@ -425,10 +440,12 @@ def main(action):
         prepare(True, True, skip_models="-SkipModels" in sys.argv, skip_ollama="-SkipOllama" in sys.argv)
         run(PADDLE, "scripts/paddle_ocr_worker.py", "--health")
         run(PY, "scripts/check_media.py")
-        run("npm.cmd", "ci", "--no-audit", "--no-fund", cwd=WEB)
+
     else:
         prepare()
     check_deps()
+    if action == "setup":
+        run(PY, "-m", "alembic", "-c", "database/alembic.ini", "upgrade", "head")
     if action == "setup" or "--build" in sys.argv:
         build()
     require(
@@ -455,8 +472,11 @@ def main(action):
         health(cfg, 100)
         if action == "setup":
             smoke(cfg)
-    except BaseException:
-        stop()
+    except BaseException as cause:
+        try:
+            stop()
+        except Exception as cleanup:
+            raise RuntimeError(f"Startup failed ({cause}). Cleanup also failed ({cleanup}).") from cause
         raise
 
 

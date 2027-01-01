@@ -249,3 +249,32 @@ def test_number_and_token_support_rules() -> None:
     assert _numbers_supported("Revenue was 120 units.", "Revenue was 120 units at the close.")
     assert not _numbers_supported("Revenue was 999 units.", "Revenue was 120 units.")
     assert _token_overlap("Revenue was 120 units", "Revenue was 120 units at close") >= 0.6
+
+
+def test_numeric_evidence_requires_whole_values_units_and_signs():
+    assert _numbers_supported("1,200 units at 18%", "1200 units at 18 percent")
+    assert _numbers_supported("18 percent", "18%")
+    assert not _numbers_supported("20 units", "120 units")
+    assert not _numbers_supported("20 units", "20.5 units")
+    assert not _numbers_supported("20%", "20 units")
+    assert not _numbers_supported("20", "-20")
+    assert not _numbers_supported("1.25", "125")
+
+
+def test_checkable_text_ignores_citation_ids_and_includes_visual_data():
+    from dynamism.services.deliverables.content import _iter_block_texts
+
+    metrics = {"type": "metrics", "items": [{"label": "North", "value": "120", "evidence_ids": ["evd_999"]}]}
+    assert _iter_block_texts(metrics) == ["North", "120"]
+    diagram = {"type": "diagram", "nodes": [{"id": "n1", "label": "South", "detail": "80 units"}]}
+    assert _iter_block_texts(diagram) == ["South", "80 units"]
+    chart = {"type": "chart", "labels": ["North"], "values": [120]}
+    assert _iter_block_texts(chart) == ["North", "120"]
+
+
+def test_only_complete_source_statements_can_be_exact_matches():
+    from dynamism.services.security.verification import _matches_statement
+
+    assert _matches_statement("North delivered 120 units.", "First item. North delivered 120 units")
+    assert not _matches_statement("Approved", "The rollout was not approved.")
+    assert not _matches_statement("North delivered 120 units", "North delivered 120 units last year.")

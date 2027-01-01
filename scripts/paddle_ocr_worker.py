@@ -26,10 +26,27 @@ INSTALLED_REF = "paddleocr-ppocrv5"
 DEFAULT_CACHE = Path(__file__).resolve().parents[1] / "models" / "paddleocr"
 
 
+def _cache_path(cache: Path) -> str:
+    # Paddle's Windows C++ reader can treat Unicode paths as empty JSON files.
+    path = str(cache.absolute())
+    if sys.platform != "win32" or path.isascii():
+        return path
+    import ctypes
+
+    buf = ctypes.create_unicode_buffer(32768)
+    count = ctypes.windll.kernel32.GetShortPathNameW(path, buf, len(buf))
+    if 0 < count < len(buf) and buf.value.isascii() and cache.samefile(buf.value):
+        return buf.value
+    raise RuntimeError(
+        "PaddleOCR needs an ASCII Windows path. Use an ASCII checkout folder "
+        "on this volume (no usable short path). See docs/TROUBLESHOOTING.md."
+    )
+
+
 def _configure(cache_home: str | None) -> None:
     cache = Path(cache_home) if cache_home else DEFAULT_CACHE
     cache.mkdir(parents=True, exist_ok=True)
-    os.environ.setdefault("PADDLE_PDX_CACHE_HOME", str(cache))
+    os.environ["PADDLE_PDX_CACHE_HOME"] = _cache_path(Path(os.getenv("PADDLE_PDX_CACHE_HOME") or cache))
     # Model source only matters when a model is missing. With a populated cache,
     # PaddleOCR loads from disk. Offline environments can set PADDLE_PDX_MODEL_SOURCE.
     os.environ.setdefault("PADDLE_PDX_MODEL_SOURCE", os.environ.get("DYNAMISM_PADDLE_MODEL_SOURCE", "huggingface"))

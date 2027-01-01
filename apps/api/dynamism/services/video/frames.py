@@ -188,6 +188,8 @@ ENTRY_ANIMATION_SECONDS = 1.5
 
 # --------------------------------------------------------------------------- Fonts
 _FONT_DIRS = [
+    Path("/System/Library/Fonts/Supplemental"),
+    Path.home() / "Library/Fonts",
     Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts",
     Path("/usr/share/fonts/truetype/noto"),
     Path("/usr/share/fonts/truetype/dejavu"),
@@ -198,8 +200,8 @@ _FONT_DIRS = [
 
 _FONT_CANDIDATES: dict[str, dict[str, tuple[str, ...]]] = {
     "en": {
-        "regular": ("segoeui.ttf", "bahnschrift.ttf", "arial.ttf", "DejaVuSans.ttf", "LiberationSans-Regular.ttf"),
-        "bold": ("segoeuib.ttf", "bahnschrift.ttf", "arialbd.ttf", "DejaVuSans-Bold.ttf", "LiberationSans-Bold.ttf"),
+        "regular": ("segoeui.ttf", "bahnschrift.ttf", "arial.ttf", "DejaVuSans.ttf", "Arial.ttf", "LiberationSans-Regular.ttf"),
+        "bold": ("segoeuib.ttf", "bahnschrift.ttf", "arialbd.ttf", "DejaVuSans-Bold.ttf", "Arial Bold.ttf", "LiberationSans-Bold.ttf"),
     },
     "hi": {
         "regular": ("Nirmala.ttc", "Nirmala.ttf", "NotoSansDevanagari-Regular.ttf", "NotoSansDevanagariUI-Regular.ttf"),
@@ -301,7 +303,7 @@ def _font(language: str, size: int, bold: bool = False) -> ImageFont.FreeTypeFon
 
 @lru_cache(maxsize=32)
 def _mono_font(size: int) -> ImageFont.FreeTypeFont:
-    for name in ("consola.ttf", "consolab.ttf", "DejaVuSansMono.ttf", "LiberationMono-Regular.ttf"):
+    for name in ("consola.ttf", "consolab.ttf", "DejaVuSansMono.ttf", "Courier New.ttf", "LiberationMono-Regular.ttf"):
         path = _find_font_path(name)
         if path is not None:
             try:

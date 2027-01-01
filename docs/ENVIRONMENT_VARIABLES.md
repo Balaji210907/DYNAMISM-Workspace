@@ -70,7 +70,7 @@ purpose, and the files are gitignored.
 | `DYNAMISM_VLM_DEVICE` | `auto` | no | `auto` uses CUDA when PyTorch sees it, else CPU. |
 | `DYNAMISM_VLM_MAX_IMAGE_PIXELS` | `2000000` | no | Larger images are downscaled before the model sees them. |
 | `DYNAMISM_VLM_MAX_TOKENS` | `128` | no | Output token cap per answer. |
-| `DYNAMISM_VLM_TIME_BUDGET_SECONDS` | `60` | no | Wall-clock budget per image. |
+| `DYNAMISM_VLM_TIME_BUDGET_SECONDS` | automatic | no | CPU still-image captions and scene questions share 600 seconds. GPU, video and chart or diagram follow-ups use 60. An explicit value overrides both. The check runs between questions and cannot interrupt an active model call. |
 | `DYNAMISM_VLM_MAX_VIDEO_FRAMES` | `3` | no | Sampled frames described per video. |
 | `DYNAMISM_PADDLE_PYTHON` | auto (`.venv-paddle`) | no | Path to the isolated PaddleOCR Python interpreter. |
 | `DYNAMISM_PADDLE_MODEL_SOURCE` | `huggingface` | no | Passed as `PADDLE_PDX_MODEL_SOURCE` to the PaddleOCR worker. |

@@ -15,7 +15,10 @@ from typing import Any
 
 from .registry import BLOCK_TYPES, DeliverableDefinition
 
-NUMERIC_TOKEN = re.compile(r"(?<![A-Za-z0-9])\d+(?:[.,]\d+)*%?(?![A-Za-z0-9])")
+NUMERIC_TOKEN = re.compile(
+    r"(?<![A-Za-z0-9_])[-−+]?\d+(?:[.,]\d+)*(?:\s*(?:%|percent\b))?(?![A-Za-z0-9_])",
+    re.IGNORECASE,
+)
 WORD = re.compile(r"[A-Za-z]{2,}")
 FACTUAL_KINDS = {"direct_observation", "source_derived_claim"}
 GAP_TEXT = "No supported content was found in the source for this section."
@@ -64,7 +67,8 @@ def _iter_block_texts(block: dict[str, Any]) -> list[str]:
     elif kind in {"key_values", "metrics"}:
         for item in block.get("items") or []:
             if isinstance(item, dict):
-                texts.extend(str(value) for value in item.values())
+                # Nested citation IDs and type labels are metadata, never numeric claims.
+                texts.extend(str(item[k]) for k in ("key", "label", "text", "value", "unit") if k in item)
     elif kind == "diagram":
         for node in block.get("nodes") or []:
             if isinstance(node, dict):
@@ -83,10 +87,17 @@ def _numbers_in(text: str) -> list[str]:
     return [token for token in NUMERIC_TOKEN.findall(text or "") if any(ch.isdigit() for ch in token)]
 
 
+def _canonical_number(token: str) -> str:
+    value = re.sub(r"\s*(?:%|percent)$", "%", token, flags=re.IGNORECASE).replace("−", "-")
+    if re.fullmatch(r"[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?%?", value):
+        value = value.replace(",", "")
+    return value
+
+
 def _number_supported(token: str, evidence_text: str) -> bool:
-    variants = {token, token.replace(",", ""), token.replace("%", ""), token.rstrip("%").replace(",", "")}
-    folded = evidence_text.casefold()
-    return any(variant and variant.casefold() in folded for variant in variants)
+    """Never match part of a longer figure, drop a sign or infer a percentage."""
+    expected = _canonical_number(token)
+    return any(_canonical_number(other) == expected for other in _numbers_in(evidence_text))
 
 
 def _validate_block_shape(block: dict[str, Any], section_id: str, errors: list[dict[str, str]]) -> None:
