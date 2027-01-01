@@ -27,7 +27,7 @@ import {
 import type { DeliverableEntry } from "@/lib/deliverable-types";
 import { EmptyState } from "../empty-state";
 
-export type StudioCategoryKey = "summary" | "infographic" | "reports" | "email" | "post" | "audio" | "video" | "mind_map";
+export type StudioCategoryKey = "summary" | "infographic" | "reports" | "email" | "post" | "audio" | "video" | "mind_map" | "flashcards";
 
 interface PresetDefinition {
   deliverableId: string;
@@ -281,6 +281,26 @@ const STUDIO_PRESETS: Record<
       },
     ],
   },
+  flashcards: {
+    modalTitle: "Customise Flashcards",
+    focusLabel: "What should the flashcards focus on?",
+    focusPlaceholder: "Pinpoint the concepts, facts or terms you want turned into study cards.",
+    quickChips: [
+      { label: "+ Key Terms", addition: "Focus on key terms and definitions." },
+      { label: "+ Core Facts", addition: "Focus on core facts and numbers." },
+      { label: "+ Causes & Effects", addition: "Show causes, effects and relationships." },
+      { label: "+ Decisions", addition: "Highlight decisions, risks and next steps." },
+    ],
+    presets: [
+      {
+        deliverableId: "vis.flashcards",
+        title: "Interactive Flashcards",
+        description: "Colourful study cards with question, answer and progress tracking.",
+        defaultFormats: ["html"],
+        badge: "Working",
+      },
+    ],
+  },
 };
 
 const STUDIO_TILES: StudioTileDefinition[] = [
@@ -380,10 +400,11 @@ const STUDIO_TILES: StudioTileDefinition[] = [
   {
     key: "flashcards",
     label: "Flashcards",
-    available: false,
-    badge: "Soon",
-    subtitle: "Study & recall cards",
-    accentClass: "border-subtle bg-[#fafafa]",
+    category: "flashcards",
+    available: true,
+    badge: "Working",
+    subtitle: "Interactive study cards · Colourful card art",
+    accentClass: "border-[#e4e4e7] bg-white hover:border-[#0a0a0a]",
     iconBgClass: "bg-[#fefce8] text-[#ca8a04]",
     renderIcon: () => <LayersIcon size={17} />,
   },
@@ -662,6 +683,8 @@ export interface NotebookOutputStudioProps {
   videoFocusNote?: string;
   videoVoice?: string;
   videoLanguage?: string;
+  flashcardCount?: string;
+  flashcardDifficulty?: string;
   styleGuideId?: string;
   styleGuides?: { id: string; name: string; description?: string; tone?: string; detail_level?: string; style?: string; summary_layout?: string; citation_style?: string; is_default?: boolean }[];
   sourceCount: number;
@@ -704,6 +727,8 @@ export interface NotebookOutputStudioProps {
   onChangeVideoFocusNote?: (note: string) => void;
   onChangeVideoVoice?: (voice: string) => void;
   onChangeVideoLanguage?: (language: string) => void;
+  onChangeFlashcardCount?: (count: string) => void;
+  onChangeFlashcardDifficulty?: (difficulty: string) => void;
   onChangeStyleGuideId?: (id: string) => void;
   onContinueToReview: () => void;
   onNotify?: (message: string, tone?: "info" | "success" | "danger") => void;
@@ -737,6 +762,8 @@ export function NotebookOutputStudio({
   videoFocusNote = "",
   videoVoice = "female",
   videoLanguage = "en",
+  flashcardCount = "10",
+  flashcardDifficulty = "medium",
   styleGuideId = "",
   styleGuides = [],
   sourceCount,
@@ -758,6 +785,8 @@ export function NotebookOutputStudio({
   onChangeVideoFocusNote,
   onChangeVideoVoice,
   onChangeVideoLanguage,
+  onChangeFlashcardCount,
+  onChangeFlashcardDifficulty,
   onChangeStyleGuideId,
   onContinueToReview,
   onNotify,
@@ -791,6 +820,8 @@ export function NotebookOutputStudio({
   const [modalVideoFocusNote, setModalVideoFocusNote] = useState(videoFocusNote || "");
   const [modalVideoVoice, setModalVideoVoice] = useState(videoVoice || "female");
   const [modalVideoLanguage, setModalVideoLanguage] = useState(videoLanguage || "en");
+  const [modalFlashcardCount, setModalFlashcardCount] = useState(flashcardCount || "10");
+  const [modalFlashcardDifficulty, setModalFlashcardDifficulty] = useState(flashcardDifficulty || "medium");
 
   const audioStyleOptions = options.audio_styles?.length
     ? options.audio_styles
@@ -934,6 +965,8 @@ export function NotebookOutputStudio({
     setModalVideoFocusNote(videoFocusNote || "");
     setModalVideoVoice(videoVoice || "female");
     setModalVideoLanguage(videoLanguage || "en");
+    setModalFlashcardCount(flashcardCount || "10");
+    setModalFlashcardDifficulty(flashcardDifficulty || "medium");
     setActiveModalCategory(category);
   };
 
@@ -1028,6 +1061,10 @@ export function NotebookOutputStudio({
       onChangeVideoFocusNote?.(modalVideoFocusNote.trim());
       onChangeVideoVoice?.(modalVideoVoice);
       onChangeVideoLanguage?.(modalVideoLanguage);
+    }
+    if (activeModalCategory === "flashcards") {
+      onChangeFlashcardCount?.(modalFlashcardCount);
+      onChangeFlashcardDifficulty?.(modalFlashcardDifficulty);
     }
 
     const finalFormats = modalFormats.length ? modalFormats : [availableFormatsForModal[0] ?? "md"];
@@ -1352,6 +1389,16 @@ export function NotebookOutputStudio({
                             </span>
                           </span>
                         ) : null}
+                        {cat === "flashcards" ? (
+                          <span className="mt-1 mr-1 inline-flex flex-wrap items-center gap-1">
+                            <span className="rounded-full bg-[#fefce8] px-2 py-0.5 text-[10.5px] font-medium text-[#a16207]">
+                              {flashcardCount} cards · {flashcardDifficulty}
+                            </span>
+                            <span className="rounded-full bg-[#0a0a0a] px-2 py-0.5 text-[10.5px] font-medium text-white">
+                              HTML
+                            </span>
+                          </span>
+                        ) : null}
                         {cat === "infographic" && infographicLayout && infographicLayout !== "auto" ? (
                           <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-[#fff1f2] px-2 py-0.5 text-[10.5px] font-medium text-[#be123c]">
                             Style: {INFOGRAPHIC_LAYOUT_OPTIONS.find((item) => item.id === infographicLayout)?.label ?? infographicLayout}
@@ -1647,7 +1694,7 @@ export function NotebookOutputStudio({
               {/* Modal Body */}
               <div className="max-h-[78vh] space-y-4 overflow-y-auto px-6 py-4">
                 {/* Format cards row (presets / social platforms) */}
-                {activeModalCategory !== "video" && activeModalCategory !== "mind_map" ? (
+                {activeModalCategory !== "video" && activeModalCategory !== "mind_map" && activeModalCategory !== "flashcards" ? (
                 <div>
                   <p className="text-[12.5px] font-medium text-secondary">
                     {activeModalCategory === "post" ? "Platform" : "Format"}
@@ -2200,6 +2247,150 @@ export function NotebookOutputStudio({
                   </div>
                 ) : null}
 
+                {/* Flashcards options: count, difficulty, focus */}
+                {activeModalCategory === "flashcards" ? (
+                  <div className="space-y-4">
+                    <div className="flex items-start gap-3 rounded-2xl border border-[#fde68a] bg-[#fffbeb] p-3.5">
+                      <div className="h-[74px] w-[124px] shrink-0 overflow-hidden rounded-xl border border-[#3a3628] bg-[#1f2022] flex items-center justify-center text-[#fde68a] text-xs font-semibold">
+                        Q / A
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[13px] font-semibold text-[#0a0a0a]">Interactive study cards</p>
+                        <p className="mt-1 text-[11.5px] leading-snug text-secondary">
+                          Colourful cards with a question, answer, short explanation and progress tracking. Cards flip with Space and navigate with arrows.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div>
+                      <p className="text-[12.5px] font-medium text-secondary">Card count</p>
+                      <div className="mt-2 grid gap-2 sm:grid-cols-4">
+                        {["10", "15", "20", "30"].map((opt) => {
+                          const active = modalFlashcardCount === opt;
+                          return (
+                            <button
+                              key={opt}
+                              type="button"
+                              onClick={() => setModalFlashcardCount(opt)}
+                              aria-pressed={active}
+                              className={`rounded-xl border px-2.5 py-2 text-left transition-colors ${
+                                active
+                                  ? "border-[#ca8a04] bg-[#fefce8] ring-1 ring-[#ca8a04]"
+                                  : "border-[#e4e4e7] bg-[#fafafa] hover:border-[#0a0a0a]/40 hover:bg-white"
+                              }`}
+                            >
+                              <span className="block text-[12px] font-semibold text-[#0a0a0a]">{opt} cards</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div>
+                      <p className="text-[12.5px] font-medium text-secondary">Difficulty</p>
+                      <div className="mt-2 grid gap-2 sm:grid-cols-3">
+                        {[
+                          { id: "easy", label: "Easy", caption: "Direct recall" },
+                          { id: "medium", label: "Medium", caption: "Understanding" },
+                          { id: "hard", label: "Hard", caption: "Application" },
+                        ].map((opt) => {
+                          const active = modalFlashcardDifficulty === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => setModalFlashcardDifficulty(opt.id)}
+                              aria-pressed={active}
+                              className={`rounded-xl border px-2.5 py-2 text-left transition-colors ${
+                                active
+                                  ? "border-[#ca8a04] bg-[#fefce8] ring-1 ring-[#ca8a04]"
+                                  : "border-[#e4e4e7] bg-[#fafafa] hover:border-[#0a0a0a]/40 hover:bg-white"
+                              }`}
+                            >
+                              <span className="block text-[12px] font-semibold text-[#0a0a0a]">{opt.label}</span>
+                              <span className="mt-0.5 block text-[10px] leading-tight text-secondary">{opt.caption}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[12.5px] font-medium text-secondary" htmlFor="modal-flashcards-focus">
+                        {activeModalConfig.focusLabel}
+                      </label>
+                      <textarea
+                        id="modal-flashcards-focus"
+                        className="field mt-1.5 min-h-[72px] resize-y"
+                        value={modalFocus}
+                        onChange={(event) => setModalFocus(event.target.value)}
+                        placeholder={activeModalConfig.focusPlaceholder}
+                        maxLength={4000}
+                      />
+                      <div className="mt-2.5 flex flex-wrap gap-2">
+                        {activeModalConfig.quickChips.map((chip) => {
+                          const used = modalFocus.includes(chip.addition);
+                          return (
+                            <button
+                              key={chip.label}
+                              type="button"
+                              onClick={() => handleQuickChip(chip.addition)}
+                              className={`rounded-full border px-3 py-1 text-[11.5px] font-medium transition-colors ${
+                                used
+                                  ? "border-[#ca8a04] bg-[#fefce8] text-[#a16207]"
+                                  : "border-[#e4e4e7] bg-[#fafafa] text-[#0a0a0a] hover:border-[#0a0a0a]"
+                              }`}
+                            >
+                              {chip.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <label className="block text-[12px] font-medium text-secondary" htmlFor="modal-flashcards-audience">
+                          Audience
+                        </label>
+                        <select
+                          id="modal-flashcards-audience"
+                          className="field mt-1.5"
+                          value={modalAudience}
+                          onChange={(event) => setModalAudience(event.target.value)}
+                        >
+                          {options.audiences.map((item) => (
+                            <option key={item} value={item}>
+                              {AUDIENCE_LABELS[item] ?? item}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[12px] font-medium text-secondary" htmlFor="modal-flashcards-tone">
+                          Tone
+                        </label>
+                        <select
+                          id="modal-flashcards-tone"
+                          className="field mt-1.5"
+                          value={modalTone}
+                          onChange={(event) => setModalTone(event.target.value)}
+                        >
+                          {options.tones.map((item) => (
+                            <option key={item} value={item}>
+                              {item}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+
+                    <p className="rounded-lg border border-[#e0e7ff] bg-[#eef2ff] px-3 py-1.5 text-[11.5px] text-[#3730a3]">
+                      Generated locally from your sources. Open the result for the full dark flashcard viewer with flip, navigation and progress tracking.
+                    </p>
+                  </div>
+                ) : null}
+
                 {/* Infographic visual graph style picker */}
                 {activeModalCategory === "infographic" ? (
                   <div>
@@ -2267,7 +2458,7 @@ export function NotebookOutputStudio({
                 </div>
 
                 {/* Choose Language, Length, Audience */}
-                {activeModalCategory !== "video" && activeModalCategory !== "mind_map" ? (
+                {activeModalCategory !== "video" && activeModalCategory !== "mind_map" && activeModalCategory !== "flashcards" ? (
                 <>
                 <div className="grid gap-3 sm:grid-cols-3">
                   <div>

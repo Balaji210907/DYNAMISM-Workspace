@@ -35,17 +35,17 @@ def test_catalogue_meta_and_definition_api(client) -> None:
     listing = client.get("/api/v1/deliverables")
     assert listing.status_code == 200, listing.text
     body = listing.json()
-    assert body["total"] == 171
-    assert len(body["items"]) == 171
-    assert body["counts"]["by_capability_state"]["PRODUCTION_READY"] == 163
+    assert body["total"] == 172
+    assert len(body["items"]) == 172
+    assert body["counts"]["by_capability_state"]["PRODUCTION_READY"] == 164
     assert body["counts"]["by_capability_state"].get("DEFINED", 0) == 8
     assert body["counts"]["by_capability_state"].get("BLOCKED", 0) == 0
     assert body["load_errors"] == []
     assert len(body["families"]) == 12
 
     meta = client.get("/api/v1/deliverables/meta").json()
-    assert meta["counts"]["total"] == 171
-    assert meta["counts"]["production_ready"] == 163
+    assert meta["counts"]["total"] == 172
+    assert meta["counts"]["production_ready"] == 164
     assert meta["counts"]["defined"] == 8
     assert meta["counts"]["blocked"] == 0
     assert set(meta["options"]["languages"][0]) == {"code", "label"}
@@ -72,7 +72,7 @@ def test_catalogue_meta_and_definition_api(client) -> None:
 
     active_only = client.get("/api/v1/deliverables?selectable=true").json()
     assert all(item["selectable"] for item in active_only["items"])
-    assert len(active_only["items"]) == active_only["count"] == 163
+    assert len(active_only["items"]) == active_only["count"] == 164
 
     family = client.get("/api/v1/deliverables?family=cybersecurity").json()
     assert len(family["items"]) == 20

@@ -386,6 +386,7 @@ def semantics_observations(
         image,
         settings,
         questions=[("scene", vision.SCENE_PROMPT), ("objects", vision.OBJECT_PROMPT)],
+        deadline_seconds=vision.scene_budget(settings, modality),
     )
     warnings.extend(ask_warnings)
     summary = " ".join(item["answer"] for item in answers)

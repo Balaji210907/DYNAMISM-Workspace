@@ -30,11 +30,11 @@ def _definition(registry, deliverable_id: str):
 
 # --------------------------------------------------------------------------- catalogue
 def test_catalogue_has_170_valid_definitions_and_no_load_errors(registry) -> None:
-    assert len(registry.all()) == 171
+    assert len(registry.all()) == 172
     assert registry.load_errors == []
-    assert registry.counts()["total"] == 171
+    assert registry.counts()["total"] == 172
     ids = [item.definition.id for item in registry.all()]
-    assert len(set(ids)) == 171
+    assert len(set(ids)) == 172
     families = {item.definition.family for item in registry.all()}
     assert families == set(FAMILIES)
     assert all(item.definition.version == "1.0.0" for item in registry.all())
@@ -71,6 +71,10 @@ def test_capability_states_are_computed_and_not_inflated(registry) -> None:
     mind_map = registry.get("vis.mind_map")
     assert mind_map is not None and mind_map.capability_state == "PRODUCTION_READY"
     assert mind_map.selectable is True
+    # Interactive flashcards is an active HTML deliverable.
+    flashcards = registry.get("vis.flashcards")
+    assert flashcards is not None and flashcards.capability_state == "PRODUCTION_READY"
+    assert flashcards.selectable is True
     # Active script-only audio deliverables are operational.
     assert registry.get("aud.narration_script").capability_state == "PRODUCTION_READY"
 

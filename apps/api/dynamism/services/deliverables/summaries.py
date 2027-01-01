@@ -856,7 +856,18 @@ def render_html_to_pdf_bytes(html_text: str) -> bytes | None:
             f"--print-to-pdf={pdf_path}",
             html_path.as_uri(),
         ]
-        subprocess.run(cmd, capture_output=True, text=True, timeout=30, check=False)
+        run_kwargs: dict[str, object] = {}
+        if os.name == "nt":
+            run_kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        subprocess.run(
+            cmd,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=30,
+            check=False,
+            **run_kwargs,
+        )
         if pdf_path.is_file() and pdf_path.stat().st_size > 200:
             return pdf_path.read_bytes()
     except Exception:

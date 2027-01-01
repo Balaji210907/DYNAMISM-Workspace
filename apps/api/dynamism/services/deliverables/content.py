@@ -381,7 +381,7 @@ def inject_content_metadata(
     is_summary_def = def_id in {"writ.executive_brief", "writ.research_summary", "writ.executive_summary_series"}
     is_email_def = def_id == "writ.management_memo"
     is_post_def = def_id == "vis.social_card"
-    is_infographic_def = def_id.startswith("vis.") and not is_post_def and def_id != "vis.mind_map"
+    is_infographic_def = def_id.startswith("vis.") and not is_post_def and def_id not in {"vis.mind_map", "vis.flashcards"}
 
     layout = str((output_constraints or {}).get("infographic_layout") or "").strip().lower()
     if is_infographic_def and layout and layout != "auto":
@@ -404,6 +404,9 @@ def inject_content_metadata(
         metadata["audio_length"] = str(config.get("audio_length") or "short")
         metadata["audio_voice"] = str(config.get("audio_voice") or "female")
         metadata["audio_language"] = str(config.get("audio_language") or "en")
+    if def_id == "vis.flashcards":
+        metadata["flashcard_count"] = str((output_constraints or {}).get("flashcard_count") or config.get("flashcard_count") or "10")
+        metadata["flashcard_difficulty"] = str((output_constraints or {}).get("flashcard_difficulty") or config.get("flashcard_difficulty") or "medium")
     if def_id in {"vid.explainer_video", "vid.animated_diagram", "vid.social_vertical_clip"}:
         metadata["video_style"] = str(config.get("video_style") or "editorial")
         metadata["video_animation"] = str(config.get("video_animation") or "calm")
